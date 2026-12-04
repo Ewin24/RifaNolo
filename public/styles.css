@@ -84,7 +84,7 @@ h2 { margin-bottom: 1rem; font-size: 1.05rem; font-weight: 600; }
   backdrop-filter: blur(10px);
 }
 
-.brand { display: flex; gap: 0.6rem; align-items: center; }
+.brand { display: flex; gap: 0.6rem; align-items: center; color: inherit; text-decoration: none; }
 .brand img { border-radius: 0.5rem; }
 
 main {
@@ -114,6 +114,64 @@ main {
   align-items: end;
 }
 
+/* ---------- Views: raffle list and raffle detail ---------- */
+
+.view { display: grid; gap: 1.25rem; min-width: 0; }
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.section-head h2 { margin: 0; }
+.page-title { margin: 0.25rem 0 0; font-size: 1.5rem; font-weight: 700; overflow-wrap: anywhere; }
+
+.raffle-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.raffle-card {
+  display: grid;
+  gap: 0.35rem;
+  height: 100%;
+  padding: 1rem;
+  color: inherit;
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.raffle-card:hover { border-color: var(--ring); box-shadow: var(--shadow); }
+.raffle-card__name { font-size: 1.05rem; font-weight: 600; overflow-wrap: anywhere; }
+.raffle-card__meta { font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
+
+progress {
+  width: 100%;
+  height: 0.5rem;
+  margin: 0.35rem 0;
+  overflow: hidden;
+  appearance: none;
+  background: var(--subtle);
+  border: 0;
+  border-radius: 999px;
+}
+
+progress::-webkit-progress-bar { background: var(--subtle); }
+progress::-webkit-progress-value { background: var(--accent); }
+progress::-moz-progress-bar { background: var(--accent); }
+
 /* ---------- Form controls ---------- */
 
 label { display: grid; gap: 0.35rem; font-size: 0.875rem; font-weight: 500; }
@@ -139,7 +197,7 @@ input::placeholder { color: var(--muted); }
 .check { display: flex; gap: 0.6rem; align-items: center; font-size: 1rem; }
 input[type="checkbox"] { width: 1.4rem; min-height: 0; height: 1.4rem; accent-color: var(--accent); box-shadow: none; }
 
-button {
+button, .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -154,14 +212,15 @@ button {
   border: 1px solid transparent;
   border-radius: 0.5rem;
   box-shadow: var(--shadow-sm);
+  text-decoration: none; /* links styled as buttons */
   transition: background-color 0.15s, border-color 0.15s;
 }
 
-button:hover { background: var(--accent-hover); }
+button:hover, .button:hover { background: var(--accent-hover); }
 button:disabled { cursor: not-allowed; opacity: 0.5; }
 
-button.secondary, button.ghost { color: var(--ink); background: var(--surface); border-color: var(--field-line); }
-button.secondary:hover, button.ghost:hover { background: var(--subtle); }
+button.secondary, button.ghost, .button.secondary { color: var(--ink); background: var(--surface); border-color: var(--field-line); }
+button.secondary:hover, button.ghost:hover, .button.secondary:hover { background: var(--subtle); }
 
 button.danger { color: var(--danger); background: var(--surface); border-color: var(--danger-line); }
 button.danger:hover { background: var(--danger-subtle); }

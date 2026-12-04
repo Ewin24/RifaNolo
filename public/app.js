@@ -2,6 +2,7 @@ import { drawBoard, drawPromo, drawReceipt, PROMO_STYLES } from './images.js';
 import {
   buildExportRows,
   createRaffle,
+  drawDetails,
   formatMoney,
   mergeStates,
   normalizeState,
@@ -67,14 +68,62 @@ function notify(message, isError = false) {
   toastTimer = setTimeout(() => { toast.hidden = true; }, 7000);
 }
 
+/** The raffle named in the URL hash, if any. It is the one open in the detail view; no hash shows the list. */
+const routedRaffle = () => state.raffles.find((raffle) => raffle.id === location.hash.slice(1));
+
 function render() {
-  const raffle = activeRaffle();
+  const raffle = routedRaffle();
+  $('list-view').hidden = Boolean(raffle);
+  $('detail-view').hidden = !raffle;
+  $('back-link').hidden = !raffle;
+  document.title = raffle ? `${raffle.name} · RifaNolo` : 'RifaNolo';
+  if (raffle) {
+    state.activeId = raffle.id;
+    renderDetail(raffle);
+  } else {
+    renderList();
+  }
+}
+
+/** One card per raffle, linking to its detail view. */
+function renderList() {
+  $('raffle-list').replaceChildren(...state.raffles.map((raffle) => {
+    const totals = summarize(raffle);
+    const line = (className, text) => {
+      const span = document.createElement('span');
+      span.className = className;
+      span.textContent = text;
+      return span;
+    };
+    const progress = document.createElement('progress');
+    progress.max = raffle.count;
+    progress.value = totals.sold;
+    progress.setAttribute('aria-label', `Vendidos ${totals.sold} de ${raffle.count}`);
+
+    const card = document.createElement('a');
+    card.className = 'raffle-card';
+    card.href = `#${raffle.id}`;
+    card.append(line('raffle-card__name', raffle.name));
+    if (raffle.prize) card.append(line('raffle-card__meta', `Premio: ${raffle.prize}`));
+    card.append(
+      progress,
+      line('raffle-card__meta', `${totals.sold.toLocaleString('es-CO')} de ${raffle.count.toLocaleString('es-CO')} vendidos · ${formatMoney(raffle.price)} por número`),
+      line('raffle-card__meta', `Recaudado ${formatMoney(totals.collected)} · Por cobrar ${formatMoney(totals.receivable)}`),
+    );
+    const draw = drawDetails(raffle).slice(0, 2).join(' · ');
+    if (draw) card.append(line('raffle-card__meta', draw));
+
+    const item = document.createElement('li');
+    item.append(card);
+    return item;
+  }));
+}
+
+function renderDetail(raffle) {
   const sold = Object.keys(raffle.tickets).map(Number).sort((a, b) => a - b);
   const totals = summarize(raffle);
 
-  $('raffle-select').replaceChildren(
-    ...state.raffles.map((item) => new Option(item.name, item.id, false, item.id === raffle.id)),
-  );
+  $('raffle-title').textContent = raffle.name;
 
   const fields = $('config-form').elements;
   for (const key of CONFIG_FIELDS) fields[key].value = raffle[key];
@@ -386,8 +435,9 @@ function saveConfig(event) {
 function newRaffle() {
   const raffle = createRaffle();
   state.raffles.push(raffle);
-  state.activeId = raffle.id;
-  commit();
+  save();
+  location.hash = raffle.id; // opens its detail view
+  render();
   $('config-form').elements.name.select();
 }
 
@@ -397,7 +447,18 @@ function deleteRaffle() {
   state.raffles = state.raffles.filter((item) => item !== raffle);
   if (state.raffles.length === 0) state.raffles.push(createRaffle());
   state.activeId = state.raffles[0].id;
-  commit();
+  save();
+  location.hash = ''; // back to the list
+  render();
+  notify(`Rifa "${raffle.name}" eliminada.`);
+}
+
+/** Runs when the URL hash changes: a card was opened, or the user went back to the list. */
+function onNavigate() {
+  page = 0;
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  render();
+  scrollTo(0, 0);
 }
 
 /** Wires a button to a hidden file input and hands the chosen file to `handler`. */
@@ -413,11 +474,7 @@ function bindFilePicker(buttonId, inputId, handler) {
 
 // ---------- Wiring ----------
 
-$('raffle-select').addEventListener('change', (event) => {
-  state.activeId = event.target.value;
-  page = 0;
-  commit();
-});
+addEventListener('hashchange', onNavigate);
 $('page-prev').addEventListener('click', () => changePage(-1));
 $('page-next').addEventListener('click', () => changePage(1));
 $('goto-form').addEventListener('submit', goToNumber);
