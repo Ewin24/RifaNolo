@@ -6,7 +6,9 @@
   <title>RifaNolo</title>
   <meta name="description" content="Administra tus rifas: registra participantes, genera recibos y exporta el tablero.">
   <meta name="theme-color" content="#0f766e">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
   <script src="vendor/xlsx.mini.min.js" defer></script>
@@ -14,7 +16,7 @@
 </head>
 <body>
   <header class="top">
-    <h1>RifaNolo</h1>
+    <h1 class="brand"><img src="icon.svg" alt="" width="32" height="32">RifaNolo</h1>
     <div class="row">
       <label class="sr-only" for="raffle-select">Rifa activa</label>
       <select id="raffle-select"></select>
