@@ -1,0 +1,8 @@
+// Static site served by Cloudflare Workers static assets. Deploy with `npm run deploy`.
+{
+  "name": "rifanolo",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public"
+  }
+}

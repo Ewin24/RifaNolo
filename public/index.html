@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RifaNolo</title>
+  <meta name="description" content="Administra tus rifas: registra participantes, genera recibos y exporta el tablero.">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script src="vendor/xlsx.mini.min.js" defer></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1>RifaNolo</h1>
+    <div class="row">
+      <label class="sr-only" for="raffle-select">Rifa activa</label>
+      <select id="raffle-select"></select>
+      <button type="button" id="new-raffle">Nueva rifa</button>
+      <button type="button" id="delete-raffle" class="danger">Eliminar rifa</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="config-title">
+      <h2 id="config-title">Datos de la rifa</h2>
+      <form id="config-form" class="grid-form">
+        <label>Nombre
+          <input name="name" required maxlength="120" autocomplete="off">
+        </label>
+        <label>Premio
+          <input name="prize" maxlength="120" autocomplete="off">
+        </label>
+        <label>Valor por número
+          <input name="price" type="number" min="0" step="1" required inputmode="numeric">
+        </label>
+        <label>Cantidad de números
+          <input name="count" type="number" min="1" max="10000" step="1" required inputmode="numeric">
+        </label>
+        <label>Sorteo (fecha o lotería)
+          <input name="draw" maxlength="120" autocomplete="off">
+        </label>
+        <button type="submit">Guardar datos</button>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="board-title">
+      <h2 id="board-title">Tablero</h2>
+      <p id="stats" class="stats"></p>
+      <p class="hint">Toca un número para registrar al participante, ver su recibo o liberarlo.</p>
+      <div id="board" class="board"></div>
+      <div class="row">
+        <button type="button" id="export-image">Descargar imagen del tablero</button>
+        <button type="button" id="export-excel">Exportar lista a Excel</button>
+        <button type="button" id="import-excel">Cargar lista desde Excel</button>
+        <input type="file" id="import-excel-file" accept=".xlsx" hidden>
+      </div>
+      <p class="hint">Para cargar desde Excel usa las columnas <strong>Numero</strong> y <strong>Participante</strong>
+        (<strong>Fecha</strong> es opcional). La lista exportada sirve como plantilla.</p>
+    </section>
+
+    <section class="card" aria-labelledby="list-title">
+      <h2 id="list-title">Participantes</h2>
+      <table>
+        <thead>
+          <tr><th scope="col">Número</th><th scope="col">Participante</th><th scope="col">Fecha</th></tr>
+        </thead>
+        <tbody id="ticket-list"></tbody>
+      </table>
+    </section>
+
+    <section class="card" aria-labelledby="backup-title">
+      <h2 id="backup-title">Respaldo</h2>
+      <p class="hint">Los datos se guardan solo en este navegador. Exporta un respaldo para llevar todas tus rifas
+        a otro equipo y cárgalo allí.</p>
+      <div class="row">
+        <button type="button" id="export-backup">Exportar respaldo</button>
+        <button type="button" id="import-backup">Cargar respaldo</button>
+        <input type="file" id="import-backup-file" accept=".json,application/json" hidden>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="ticket-dialog" aria-labelledby="ticket-title">
+    <form id="ticket-form">
+      <h2 id="ticket-title"></h2>
+      <label>Participante
+        <input name="participant" required maxlength="120" autocomplete="off">
+      </label>
+      <div class="row">
+        <button type="submit">Guardar</button>
+        <button type="button" id="ticket-receipt">Ver recibo</button>
+        <button type="button" id="ticket-release" class="danger">Liberar número</button>
+        <button type="button" class="ghost" data-close>Cerrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="receipt-dialog" aria-label="Recibo de compra">
+    <canvas id="receipt-canvas" class="receipt"></canvas>
+    <div class="row">
+      <button type="button" id="receipt-download">Descargar</button>
+      <button type="button" id="receipt-share" hidden>Compartir</button>
+      <button type="button" class="ghost" data-close>Cerrar</button>
+    </div>
+  </dialog>
+
+  <p id="toast" class="toast" role="status" aria-live="polite" hidden></p>
+</body>
+</html>
