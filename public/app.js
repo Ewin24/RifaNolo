@@ -61,11 +61,12 @@ const activeRaffle = () => state.raffles.find((raffle) => raffle.id === state.ac
 
 function notify(message, isError = false) {
   const toast = $('toast');
-  toast.textContent = message;
+  $('toast-text').textContent = message;
   toast.classList.toggle('toast--error', isError);
+  toast.setAttribute('role', isError ? 'alert' : 'status'); // errors interrupt screen readers
   toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 7000);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, isError ? 15000 : 6000); // errors take longer to read
 }
 
 /** The raffle named in the URL hash, if any. It is the one open in the detail view; no hash shows the list. */
@@ -174,6 +175,8 @@ function renderDetail(raffle) {
   board.style.setProperty('--cell', `${Math.max(2.75, String(raffle.count - 1).length * 0.65 + 1)}rem`);
   board.replaceChildren(...cells);
 
+  $('ticket-empty').hidden = sold.length > 0;
+  $('ticket-table').hidden = sold.length === 0;
   $('ticket-list').replaceChildren(...sold.map((number) => {
     const ticket = raffle.tickets[number];
     const row = document.createElement('tr');
@@ -190,6 +193,8 @@ function renderDetail(raffle) {
     row.insertCell().textContent = ticket.phone;
     row.insertCell().append(badge);
     row.insertCell().textContent = ticket.date;
+    row.setAttribute('role', 'row');
+    for (const cell of row.cells) cell.setAttribute('role', 'cell');
     return row;
   }));
 }
@@ -320,6 +325,7 @@ function showImage(image) {
   shownImage = image;
   $('image-title').textContent = image.title;
   $('image-style-field').hidden = !image.styled;
+  $('image-canvas').setAttribute('aria-label', `${image.title}: vista previa`);
   image.draw($('image-canvas'));
   if (!$('image-dialog').open) $('image-dialog').showModal();
 }
@@ -357,7 +363,7 @@ function showReceipt() {
 /** Also runs when the style changes, to redraw the preview. */
 function showPromo() {
   const raffle = activeRaffle();
-  const style = $('image-style').value;
+  const style = document.querySelector('input[name="image-style"]:checked').value;
   showImage({
     title: 'Imagen para promocionar',
     styled: true,
@@ -537,7 +543,22 @@ $('ticket-release').addEventListener('click', releaseTicket);
 $('image-download').addEventListener('click', downloadImage);
 $('image-share').addEventListener('click', shareImage);
 $('export-image').addEventListener('click', showBoardImage);
-$('image-style').replaceChildren(...PROMO_STYLES.map((style) => new Option(style.label, style.id)));
+// Promo styles are picked from chips that preview each style's colors.
+$('image-style').replaceChildren(...PROMO_STYLES.map((style, index) => {
+  const input = document.createElement('input');
+  Object.assign(input, { type: 'radio', name: 'image-style', value: style.id, checked: index === 0, className: 'sr-only' });
+  const swatch = document.createElement('span');
+  swatch.className = 'chip__swatch';
+  swatch.style.background = `linear-gradient(135deg, ${style.background.join(', ')})`;
+  const body = document.createElement('span');
+  body.className = 'chip__body';
+  body.append(swatch, style.label);
+  const chip = document.createElement('label');
+  chip.className = 'chip';
+  chip.append(input, body);
+  return chip;
+}));
+$('toast-close').addEventListener('click', () => { $('toast').hidden = true; });
 $('image-style').addEventListener('change', showPromo);
 $('export-promo').addEventListener('click', showPromo);
 $('export-excel').addEventListener('click', exportExcel);

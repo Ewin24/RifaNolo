@@ -46,7 +46,10 @@
     </div>
 
     <div id="detail-view" class="view" hidden>
-      <h2 id="raffle-title" class="page-title"></h2>
+      <div class="section-head page-head">
+        <h2 id="raffle-title" class="page-title"></h2>
+        <button type="button" id="delete-raffle" class="danger">Eliminar rifa</button>
+      </div>
 
       <section class="card" aria-labelledby="config-title">
         <h2 id="config-title">Datos de la rifa</h2>
@@ -112,53 +115,63 @@
           </datalist>
           <button type="submit">Guardar datos</button>
         </form>
-        <div class="row">
-          <button type="button" id="delete-raffle" class="danger">Eliminar rifa</button>
-        </div>
       </section>
 
       <section class="card" aria-labelledby="board-title">
         <h2 id="board-title">Tablero</h2>
         <dl id="stats" class="stats"></dl>
-        <p class="hint">Toca un número para registrar al participante, marcar el pago, ver su recibo o liberarlo.</p>
-        <p class="hint legend">
-          <span class="dot dot--paid"></span> Pagado
-          <span class="dot dot--pending"></span> Pendiente de pago
-        </p>
-        <div id="pager" class="row" hidden>
-          <button type="button" id="page-prev" class="ghost">Anterior</button>
-          <span id="page-label" aria-live="polite"></span>
-          <button type="button" id="page-next" class="ghost">Siguiente</button>
-          <form id="goto-form" class="row">
-            <label class="sr-only" for="goto-number">Ir al número</label>
-            <input id="goto-number" type="number" min="0" step="1" required placeholder="Ir al número" inputmode="numeric">
-            <button type="submit">Abrir</button>
-          </form>
+        <div class="board-layout">
+          <div class="board-main">
+            <p class="hint">Toca un número para registrar al participante, marcar el pago, ver su recibo o liberarlo.</p>
+            <p class="hint legend">
+              <span class="dot dot--paid"></span> Pagado
+              <span class="dot dot--pending"></span> Pendiente de pago
+            </p>
+            <div id="pager" class="row" hidden>
+              <button type="button" id="page-prev" class="ghost">Anterior</button>
+              <span id="page-label" aria-live="polite"></span>
+              <button type="button" id="page-next" class="ghost">Siguiente</button>
+              <form id="goto-form" class="row">
+                <label class="sr-only" for="goto-number">Ir al número</label>
+                <input id="goto-number" type="number" min="0" step="1" required placeholder="Ir al número" inputmode="numeric">
+                <button type="submit">Abrir</button>
+              </form>
+            </div>
+            <div id="board" class="board"></div>
+          </div>
+
+          <aside class="board-side" aria-label="Compartir y Excel">
+            <h3 class="eyebrow">Compartir</h3>
+            <button type="button" id="export-promo">Imagen para promocionar</button>
+            <button type="button" id="export-image" class="secondary">Imagen del tablero</button>
+            <h3 class="eyebrow">Excel</h3>
+            <button type="button" id="export-excel" class="secondary">Exportar lista a Excel</button>
+            <button type="button" id="import-excel" class="secondary">Cargar lista desde Excel</button>
+            <input type="file" id="import-excel-file" accept=".xlsx" hidden>
+            <p class="hint">Para cargar usa las columnas <strong>Numero</strong> y <strong>Participante</strong>.
+              Son opcionales <strong>Telefono</strong>, <strong>Estado</strong> (Pagado o Pendiente) y <strong>Fecha</strong>.
+              La lista exportada sirve como plantilla.</p>
+          </aside>
         </div>
-        <div id="board" class="board"></div>
-        <div class="row">
-          <button type="button" id="export-image" class="secondary">Imagen del tablero</button>
-          <button type="button" id="export-promo">Imagen para promocionar</button>
-          <button type="button" id="export-excel" class="secondary">Exportar lista a Excel</button>
-          <button type="button" id="import-excel" class="secondary">Cargar lista desde Excel</button>
-          <input type="file" id="import-excel-file" accept=".xlsx" hidden>
-        </div>
-        <p class="hint">Para cargar desde Excel usa las columnas <strong>Numero</strong> y <strong>Participante</strong>.
-          Son opcionales <strong>Telefono</strong>, <strong>Estado</strong> (Pagado o Pendiente) y <strong>Fecha</strong>.
-          La lista exportada sirve como plantilla.</p>
       </section>
 
       <section class="card" aria-labelledby="list-title">
         <h2 id="list-title">Participantes</h2>
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Número</th><th scope="col">Participante</th><th scope="col">Teléfono</th>
-                <th scope="col">Estado</th><th scope="col">Fecha</th>
+        <p id="ticket-empty" class="empty">Aún no hay números vendidos. Toca un número del tablero para registrar
+          al primer participante.</p>
+        <div id="ticket-table" class="table-scroll">
+          <!-- Explicit roles keep the table semantics when phones lay the rows out as stacked cards. -->
+          <table role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Número</th>
+                <th role="columnheader" scope="col">Participante</th>
+                <th role="columnheader" scope="col">Teléfono</th>
+                <th role="columnheader" scope="col">Estado</th>
+                <th role="columnheader" scope="col">Fecha</th>
               </tr>
             </thead>
-            <tbody id="ticket-list"></tbody>
+            <tbody id="ticket-list" role="rowgroup"></tbody>
           </table>
         </div>
       </section>
@@ -167,7 +180,10 @@
 
   <dialog id="ticket-dialog" aria-labelledby="ticket-title">
     <form id="ticket-form">
-      <h2 id="ticket-title"></h2>
+      <div class="dialog-head">
+        <h2 id="ticket-title"></h2>
+        <button type="button" class="icon-button" data-close aria-label="Cerrar">&times;</button>
+      </div>
       <label>Participante
         <input name="participant" required maxlength="120" autocomplete="off">
       </label>
@@ -175,27 +191,30 @@
         <input name="phone" type="tel" maxlength="20" autocomplete="off" inputmode="tel">
       </label>
       <label class="check">
-        <input name="paid" type="checkbox"> Pagado
+        <input name="paid" type="checkbox" role="switch" class="switch"> Pagado
       </label>
       <div class="row">
-        <button type="submit">Guardar</button>
-        <button type="button" id="ticket-receipt" class="secondary">Ver recibo</button>
         <button type="button" id="ticket-release" class="danger">Liberar número</button>
-        <button type="button" class="ghost" data-close>Cerrar</button>
+        <span class="spacer"></span>
+        <button type="button" id="ticket-receipt" class="secondary">Ver recibo</button>
+        <button type="submit">Guardar</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="image-dialog" aria-labelledby="image-title">
-    <h2 id="image-title"></h2>
-    <label id="image-style-field" hidden>Estilo
-      <select id="image-style"></select>
-    </label>
-    <canvas id="image-canvas" class="preview"></canvas>
-    <div class="row">
-      <button type="button" id="image-download">Descargar</button>
+    <div class="dialog-head">
+      <h2 id="image-title"></h2>
+      <button type="button" class="icon-button" data-close aria-label="Cerrar">&times;</button>
+    </div>
+    <fieldset id="image-style-field" class="chips" hidden>
+      <legend>Estilo</legend>
+      <div id="image-style" class="chip-row"></div>
+    </fieldset>
+    <canvas id="image-canvas" class="preview" role="img"></canvas>
+    <div class="row row--end">
       <button type="button" id="image-share" class="secondary" hidden>Compartir</button>
-      <button type="button" class="ghost" data-close>Cerrar</button>
+      <button type="button" id="image-download">Descargar</button>
     </div>
   </dialog>
 
@@ -210,6 +229,9 @@
     </form>
   </dialog>
 
-  <p id="toast" class="toast" role="status" aria-live="polite" hidden></p>
+  <div id="toast" class="toast" role="status" hidden>
+    <span id="toast-text"></span>
+    <button type="button" id="toast-close" class="icon-button" aria-label="Cerrar aviso">&times;</button>
+  </div>
 </body>
 </html>
