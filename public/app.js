@@ -13,6 +13,7 @@ import {
 } from './raffle.js';
 
 const STORAGE_KEY = 'rifanolo:v1';
+const THEME_KEY = 'rifanolo:theme'; // also read by theme.js
 const ACCENT = '#0f766e';
 const PENDING = '#b45309';
 const INK = '#1f2937';
@@ -137,6 +138,22 @@ function render() {
     row.insertCell().textContent = ticket.date;
     return row;
   }));
+}
+
+// ---------- Theme ----------
+
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => (document.documentElement.dataset.theme ?? (darkQuery.matches ? 'dark' : 'light')) === 'dark';
+
+function renderThemeToggle() {
+  $('theme-toggle').textContent = isDark() ? 'Modo claro' : 'Modo oscuro';
+}
+
+function toggleTheme() {
+  const theme = isDark() ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem(THEME_KEY, theme); } catch { /* the choice lasts until the page is closed */ }
+  renderThemeToggle();
 }
 
 // ---------- Tickets ----------
@@ -490,6 +507,10 @@ $('raffle-select').addEventListener('change', (event) => {
 $('page-prev').addEventListener('click', () => changePage(-1));
 $('page-next').addEventListener('click', () => changePage(1));
 $('goto-form').addEventListener('submit', goToNumber);
+$('theme-toggle').addEventListener('click', toggleTheme);
+$('theme-toggle').hidden = !CSS.supports('color', 'light-dark(#000, #fff)'); // themes need this CSS function
+darkQuery.addEventListener('change', renderThemeToggle);
+renderThemeToggle();
 $('new-raffle').addEventListener('click', newRaffle);
 $('delete-raffle').addEventListener('click', deleteRaffle);
 $('config-form').addEventListener('submit', saveConfig);

@@ -9,6 +9,22 @@
   --page: #f3f4f6;
 }
 
+/* Light and dark themes: follow the system unless the user picked one (see theme.js). */
+@supports (color: light-dark(#000, #fff)) {
+  :root {
+    color-scheme: light dark;
+    --pending: light-dark(#d97706, #f59e0b);
+    --ink: light-dark(#1f2937, #f3f4f6);
+    --muted: light-dark(#6b7280, #9ca3af);
+    --line: light-dark(#d1d5db, #4b5563);
+    --surface: light-dark(#ffffff, #1f2937);
+    --page: light-dark(#f3f4f6, #111827);
+  }
+
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+}
+
 * { box-sizing: border-box; }
 
 /* Keep `hidden` working on elements that set their own `display`. */
@@ -132,6 +148,8 @@ td button { min-height: 2.25rem; padding: 0.25rem 0.75rem; }
 dialog {
   width: min(92vw, 28rem);
   padding: 1rem;
+  color: var(--ink);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 0.5rem;
 }
@@ -152,7 +170,8 @@ dialog .row { margin-top: 0.75rem; }
   margin: 0 auto;
   padding: 0.75rem 1rem;
   color: #fff;
-  background: var(--ink);
+  background: #0b1220;
+  border: 1px solid #4b5563;
   border-radius: 0.5rem;
 }
 
