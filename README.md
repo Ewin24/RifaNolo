@@ -74,6 +74,8 @@ npm run deploy
 
 `wrangler.jsonc` publica la carpeta `public/` como archivos estáticos de Cloudflare Workers.
 
+La dirección pública está escrita en `public/index.html` (canonical, Open Graph y datos estructurados), `public/robots.txt` y `public/sitemap.xml`. Si cambias de dominio, actualízala en esos tres archivos.
+
 ## Antes de hacer tu rifa
 
 En muchos lugares las rifas abiertas al público están reguladas. Si la tuya va más allá de amigos y familia, revisa la norma de tu ciudad o país.
