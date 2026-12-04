@@ -1,5 +1,6 @@
 import { drawBoard, drawPromo, drawReceipt, PROMO_STYLES } from './images.js';
 import {
+  backupReminder,
   buildExportRows,
   createRaffle,
   drawDetails,
@@ -17,6 +18,9 @@ import {
 
 const STORAGE_KEY = 'rifanolo:v1';
 const THEME_KEY = 'rifanolo:theme'; // also read by theme.js
+const CHANGED_KEY = 'rifanolo:changed'; // when the data last changed
+const BACKUP_KEY = 'rifanolo:backup'; // when a backup was last exported
+const IOS_NOTICE_KEY = 'rifanolo:ios-notice'; // set once the iPhone storage warning is dismissed
 const CONFIG_FIELDS = ['name', 'prize', 'price', 'count', 'lottery', 'drawDate', 'playsWith', 'contact'];
 
 const $ = (id) => document.getElementById(id);
@@ -43,9 +47,24 @@ function loadState() {
   return { version: 1, activeId: raffle.id, raffles: [raffle] };
 }
 
+const readStamp = (key) => {
+  try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; }
+};
+
+const writeStamp = (key) => {
+  try { localStorage.setItem(key, Date.now()); } catch { /* storage unavailable */ }
+};
+
+let persistRequested = false;
+
 function save() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    writeStamp(CHANGED_KEY);
+    // Ask the browser, once per visit, not to evict the data when space runs low. It may decline,
+    // and the user can still clear the site data, so backups remain the real safety net.
+    if (!persistRequested) navigator.storage?.persist?.().catch(() => {});
+    persistRequested = true;
   } catch {
     notify('No se pudo guardar en este navegador. Exporta un respaldo para no perder los datos.', true);
   }
@@ -98,6 +117,7 @@ function render() {
 
 /** One card per raffle, linking to its detail view. */
 function renderList() {
+  renderNotices();
   $('hero').classList.toggle('hero--compact', state.raffles.some((raffle) => Object.keys(raffle.tickets).length > 0));
   $('raffle-list').replaceChildren(...state.raffles.map((raffle) => {
     const totals = summarize(raffle);
@@ -129,6 +149,17 @@ function renderList() {
     item.append(card);
     return item;
   }));
+}
+
+// Safari drops a site's storage after seven days without a visit, unless the site is on the home screen.
+const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isInstalled = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+
+function renderNotices() {
+  const reminder = backupReminder(state, { changedAt: readStamp(CHANGED_KEY), backupAt: readStamp(BACKUP_KEY) }, Date.now());
+  $('backup-notice').hidden = !reminder;
+  $('backup-notice-text').textContent = reminder ?? '';
+  $('ios-notice').hidden = !isIos || isInstalled() || readStamp(IOS_NOTICE_KEY) > 0;
 }
 
 function renderDetail(raffle) {
@@ -461,6 +492,8 @@ async function importExcel(file) {
 function exportBackup() {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
   download(blob, `rifanolo-respaldo-${new Date().toISOString().slice(0, 10)}.json`);
+  writeStamp(BACKUP_KEY);
+  renderNotices();
 }
 
 async function importBackup(file) {
@@ -569,6 +602,11 @@ darkQuery.addEventListener('change', renderThemeToggle);
 renderThemeToggle();
 $('new-raffle').addEventListener('click', newRaffle);
 $('hero-new').addEventListener('click', newRaffle);
+$('backup-notice-export').addEventListener('click', exportBackup);
+$('ios-notice-dismiss').addEventListener('click', () => {
+  writeStamp(IOS_NOTICE_KEY);
+  renderNotices();
+});
 $('delete-raffle').addEventListener('click', deleteRaffle);
 $('edit-raffle').addEventListener('click', openConfig);
 $('config-form').addEventListener('submit', saveConfig);
