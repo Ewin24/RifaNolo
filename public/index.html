@@ -230,6 +230,7 @@
         <p id="ticket-empty" class="empty">Aún no hay números vendidos. Toca un número del tablero para registrar
           al primer participante.</p>
         <div id="ticket-table" class="table-scroll">
+          <p class="hint table-hint">Toca un participante para editar sus datos, marcar el pago, ver el recibo o liberar el número.</p>
           <!-- Explicit roles keep the table semantics when phones lay the rows out as stacked cards. -->
           <table role="table">
             <thead role="rowgroup">
@@ -239,6 +240,7 @@
                 <th role="columnheader" scope="col">Teléfono</th>
                 <th role="columnheader" scope="col">Estado</th>
                 <th role="columnheader" scope="col">Fecha</th>
+                <th role="columnheader" scope="col"><span class="sr-only">Acciones</span></th>
               </tr>
             </thead>
             <tbody id="ticket-list" role="rowgroup"></tbody>
