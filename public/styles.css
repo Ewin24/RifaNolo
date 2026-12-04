@@ -61,6 +61,7 @@ main {
 }
 
 .card {
+  min-width: 0; /* lets the wide participants table scroll inside the card instead of stretching the page */
   padding: 1rem;
   background: var(--surface);
   border: 1px solid var(--line);
