@@ -1,7 +1,12 @@
 // Pure raffle logic: no DOM access, so it can be tested with `node --test`.
 
-export const MAX_COUNT = 10000;
+/** Boards with more numbers than this are shown, and exported as an image, one page at a time. */
+export const PAGE_SIZE = 1000;
+// ponytail: above this the Excel list holds only sold numbers (a sheet tops out near a million rows).
+const FULL_LIST_LIMIT = 10000;
 const MAX_TEXT = 120;
+
+const isCount = (value) => Number.isSafeInteger(value) && value >= 1;
 
 const NUMBER_HEADERS = ['numero', 'número', 'number', 'nro', 'no', '#'];
 const NAME_HEADERS = ['participante', 'nombre', 'comprador', 'name'];
@@ -28,14 +33,20 @@ export function validateConfig(input, tickets = {}) {
   const count = Number(input.count);
   if (!name) return { error: 'El nombre de la rifa es obligatorio.' };
   if (!Number.isFinite(price) || price < 0) return { error: 'El valor debe ser un número mayor o igual a 0.' };
-  if (!Number.isInteger(count) || count < 1 || count > MAX_COUNT) {
-    return { error: `La cantidad de números debe estar entre 1 y ${MAX_COUNT}.` };
-  }
+  if (!isCount(count)) return { error: 'La cantidad de números debe ser un entero mayor o igual a 1.' };
   const highestSold = Object.keys(tickets).reduce((max, key) => Math.max(max, Number(key)), -1);
   if (highestSold >= count) {
     return { error: `No se puede reducir la cantidad: el número ${highestSold} ya está vendido.` };
   }
   return { value: { name, prize: text(input.prize), price, count, draw: text(input.draw) } };
+}
+
+/** The slice of numbers `[start, end)` shown on a board page; `page` is clamped to the valid range. */
+export function pageRange(count, page) {
+  const pages = Math.ceil(count / PAGE_SIZE);
+  const current = Math.min(Math.max(page, 0), pages - 1);
+  const start = current * PAGE_SIZE;
+  return { page: current, pages, start, end: Math.min(start + PAGE_SIZE, count) };
 }
 
 /** Sold numbers split by payment status, with the money collected and still owed. */
@@ -49,7 +60,10 @@ export function summarize(raffle) {
 /** Rows for the Excel list. The same layout is accepted back by `parseImportRows`. */
 export function buildExportRows(raffle) {
   const rows = [['Numero', 'Participante', 'Telefono', 'Estado', 'Fecha']];
-  for (let number = 0; number < raffle.count; number++) {
+  const numbers = raffle.count <= FULL_LIST_LIMIT
+    ? Array.from({ length: raffle.count }, (_, number) => number)
+    : Object.keys(raffle.tickets).map(Number).sort((a, b) => a - b);
+  for (const number of numbers) {
     const ticket = raffle.tickets[number];
     const status = ticket ? (ticket.paid ? 'Pagado' : 'Pendiente') : '';
     rows.push([padNumber(number, raffle.count), ticket?.name ?? '', ticket?.phone ?? '', status, ticket?.date ?? '']);
@@ -100,7 +114,7 @@ export function parseImportRows(rows, count) {
 }
 
 function normalizeRaffle(raw) {
-  const count = Number.isInteger(raw?.count) && raw.count >= 1 && raw.count <= MAX_COUNT ? raw.count : 100;
+  const count = isCount(raw?.count) ? raw.count : 100;
   const tickets = {};
   for (const [key, ticket] of Object.entries(raw?.tickets ?? {})) {
     const number = Number(key);

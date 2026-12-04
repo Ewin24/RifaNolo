@@ -7,6 +7,7 @@ import {
   mergeStates,
   normalizeState,
   padNumber,
+  pageRange,
   parseImportRows,
   summarize,
   validateConfig,
@@ -69,6 +70,8 @@ test('validateConfig rejects shrinking below a sold number', () => {
     name: 'Rifa', prize: 'TV', price: 5000, count: 50, draw: '',
   });
   assert.ok(validateConfig({ ...input, count: '0' }).error);
+  assert.ok(validateConfig({ ...input, count: '2.5' }).error);
+  assert.equal(validateConfig({ ...input, count: '250000' }).value.count, 250000); // no upper limit
   assert.ok(validateConfig({ ...input, price: '-1' }).error);
   assert.ok(validateConfig({ ...input, name: '  ' }).error);
 });
@@ -89,6 +92,28 @@ test('normalizeState rejects garbage and drops invalid tickets', () => {
     3: { name: 'Ana', phone: '', paid: true, date: 'x' },
     5: { name: 'Luis', phone: '300', paid: false, date: 'y' },
   });
+});
+
+test('normalizeState keeps raffles larger than the old 10000 limit', () => {
+  const state = normalizeState({ raffles: [{ id: 'a', name: 'Big', count: 250000, tickets: { 249999: { name: 'Ana' } } }] });
+  assert.equal(state.raffles[0].count, 250000);
+  assert.equal(state.raffles[0].tickets[249999].name, 'Ana');
+});
+
+test('pageRange splits big boards into pages and clamps the page', () => {
+  assert.deepEqual(pageRange(100, 0), { page: 0, pages: 1, start: 0, end: 100 });
+  assert.deepEqual(pageRange(1000, 5), { page: 0, pages: 1, start: 0, end: 1000 });
+  assert.deepEqual(pageRange(2500, 2), { page: 2, pages: 3, start: 2000, end: 2500 });
+  assert.deepEqual(pageRange(2500, 9), { page: 2, pages: 3, start: 2000, end: 2500 });
+  assert.deepEqual(pageRange(2500, -1), { page: 0, pages: 3, start: 0, end: 1000 });
+});
+
+test('buildExportRows lists only sold numbers on very large raffles', () => {
+  const ticket = { name: 'Ana', phone: '', paid: true, date: '' };
+  assert.equal(buildExportRows({ count: 10000, tickets: { 5: ticket } }).length, 10001);
+  assert.deepEqual(buildExportRows({ count: 250000, tickets: { 5: ticket, 249999: ticket } }).map((row) => row[0]), [
+    'Numero', '000005', '249999',
+  ]);
 });
 
 test('mergeStates replaces raffles with the same id and keeps the rest', () => {

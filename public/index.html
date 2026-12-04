@@ -36,7 +36,7 @@
           <input name="price" type="number" min="0" step="1" required inputmode="numeric">
         </label>
         <label>Cantidad de números
-          <input name="count" type="number" min="1" max="10000" step="1" required inputmode="numeric">
+          <input name="count" type="number" min="1" step="1" required inputmode="numeric">
         </label>
         <label>Sorteo (fecha o lotería)
           <input name="draw" maxlength="120" autocomplete="off">
@@ -53,6 +53,16 @@
         <span class="dot dot--paid"></span> Pagado
         <span class="dot dot--pending"></span> Pendiente de pago
       </p>
+      <div id="pager" class="row" hidden>
+        <button type="button" id="page-prev" class="ghost">Anterior</button>
+        <span id="page-label" aria-live="polite"></span>
+        <button type="button" id="page-next" class="ghost">Siguiente</button>
+        <form id="goto-form" class="row">
+          <label class="sr-only" for="goto-number">Ir al número</label>
+          <input id="goto-number" type="number" min="0" step="1" required placeholder="Ir al número" inputmode="numeric">
+          <button type="submit">Abrir</button>
+        </form>
+      </div>
       <div id="board" class="board"></div>
       <div class="row">
         <button type="button" id="export-image">Descargar imagen del tablero</button>

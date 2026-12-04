@@ -3,7 +3,9 @@ import {
   createRaffle,
   mergeStates,
   normalizeState,
+  PAGE_SIZE,
   padNumber,
+  pageRange,
   parseImportRows,
   summarize,
   validateConfig,
@@ -24,6 +26,7 @@ const statusLabel = (ticket) => (ticket.paid ? 'Pagado' : 'Pendiente de pago');
 
 let state = loadState();
 let openNumber = null;
+let page = 0; // board page of the active raffle; only matters above PAGE_SIZE numbers
 let toastTimer;
 
 // ---------- State ----------
@@ -87,9 +90,18 @@ function render() {
     `Por cobrar: ${money.format(totals.receivable)}`,
   ].join(' · ');
 
-  // ponytail: rebuilds every cell on each change; fine up to MAX_COUNT, patch single cells if it ever feels slow.
+  const range = pageRange(raffle.count, page);
+  page = range.page;
+  $('pager').hidden = range.pages === 1;
+  $('page-label').textContent =
+    `${padNumber(range.start, raffle.count)} a ${padNumber(range.end - 1, raffle.count)} · página ${range.page + 1} de ${range.pages}`;
+  $('page-prev').disabled = range.page === 0;
+  $('page-next').disabled = range.page === range.pages - 1;
+  $('goto-number').max = raffle.count - 1;
+
+  // ponytail: rebuilds the visible page (at most PAGE_SIZE cells) on each change; patch single cells if it feels slow.
   const cells = [];
-  for (let number = 0; number < raffle.count; number++) {
+  for (let number = range.start; number < range.end; number++) {
     const ticket = raffle.tickets[number];
     const label = padNumber(number, raffle.count);
     const cell = document.createElement('button');
@@ -105,6 +117,8 @@ function render() {
   }
   const board = $('board');
   board.classList.toggle('board--ten', raffle.count <= 100);
+  // Long numbers need wider cells.
+  board.style.setProperty('--cell', `${Math.max(2.75, String(raffle.count - 1).length * 0.65 + 1)}rem`);
   board.replaceChildren(...cells);
 
   $('ticket-list').replaceChildren(...sold.map((number) => {
@@ -143,6 +157,23 @@ function openTicket(number) {
 function onNumberClick(event) {
   const target = event.target.closest('[data-number]');
   if (target) openTicket(Number(target.dataset.number));
+}
+
+function changePage(step) {
+  page += step;
+  render();
+}
+
+function goToNumber(event) {
+  event.preventDefault();
+  const raffle = activeRaffle();
+  const number = Number($('goto-number').value);
+  if (!Number.isInteger(number) || number < 0 || number >= raffle.count) {
+    return notify(`El número debe estar entre 0 y ${raffle.count - 1}.`, true);
+  }
+  page = Math.floor(number / PAGE_SIZE);
+  render();
+  openTicket(number);
 }
 
 function saveTicket(event) {
@@ -244,16 +275,16 @@ function drawReceipt(canvas, raffle, number) {
   });
 }
 
-function drawBoard(raffle) {
-  // ponytail: fixed layouts keep the largest raffle under mobile canvas size limits (~16M pixels).
-  const [columns, cell] = raffle.count <= 100 ? [10, 64] : raffle.count <= 1000 ? [20, 52] : [100, 36];
+/** Draws the numbers `[start, end)`: the whole raffle, or one page of a big one. */
+function drawBoard(raffle, { start, end, pages }) {
+  const [columns, cell] = raffle.count <= 100 ? [10, 64] : [20, 52];
   const margin = 24;
   const head = 130;
   const legend = 44;
   const { sold, paid, pending } = summarize(raffle);
   const canvas = document.createElement('canvas');
   canvas.width = columns * cell + margin * 2;
-  canvas.height = head + Math.ceil(raffle.count / columns) * cell + legend + margin;
+  canvas.height = head + Math.ceil((end - start) / columns) * cell + legend + margin;
   const textWidth = canvas.width - margin * 2;
 
   const ctx = canvas.getContext('2d');
@@ -265,6 +296,7 @@ function drawBoard(raffle) {
   ctx.font = `18px ${FONT}`;
   const details = [`Valor: ${money.format(raffle.price)}`, `Vendidos: ${sold} de ${raffle.count}`];
   if (raffle.draw) details.push(`Sorteo: ${raffle.draw}`);
+  if (pages > 1) details.push(`Números ${padNumber(start, raffle.count)} a ${padNumber(end - 1, raffle.count)}`);
   if (raffle.prize) ctx.fillText(`Premio: ${raffle.prize}`, margin, 78, textWidth);
   ctx.fillText(details.join(' · '), margin, 106, textWidth);
 
@@ -284,13 +316,14 @@ function drawBoard(raffle) {
       ctx.stroke();
     }
   };
-  for (let number = 0; number < raffle.count; number++) {
-    const x = margin + (number % columns) * cell + cell / 2;
-    const y = head + Math.floor(number / columns) * cell + cell / 2;
+  for (let number = start; number < end; number++) {
+    const index = number - start;
+    const x = margin + (index % columns) * cell + cell / 2;
+    const y = head + Math.floor(index / columns) * cell + cell / 2;
     const ticket = raffle.tickets[number];
     drawDot(x, y, cell / 2 - 4, ticket);
     ctx.fillStyle = ticket?.paid ? '#fff' : INK;
-    ctx.fillText(padNumber(number, raffle.count), x, y);
+    ctx.fillText(padNumber(number, raffle.count), x, y, cell - 14); // long numbers are squeezed to fit the dot
   }
 
   const legendY = canvas.height - margin - legend / 2 + 8;
@@ -331,7 +364,9 @@ async function shareReceipt() {
 
 async function exportBoardImage() {
   const raffle = activeRaffle();
-  download(await canvasBlob(drawBoard(raffle)), `tablero-${fileSlug(raffle.name)}.png`);
+  const range = pageRange(raffle.count, page);
+  const suffix = range.pages > 1 ? `-${padNumber(range.start, raffle.count)}-${padNumber(range.end - 1, raffle.count)}` : '';
+  download(await canvasBlob(drawBoard(raffle, range)), `tablero-${fileSlug(raffle.name)}${suffix}.png`);
 }
 
 // ---------- Excel ----------
@@ -445,8 +480,12 @@ function bindFilePicker(buttonId, inputId, handler) {
 
 $('raffle-select').addEventListener('change', (event) => {
   state.activeId = event.target.value;
+  page = 0;
   commit();
 });
+$('page-prev').addEventListener('click', () => changePage(-1));
+$('page-next').addEventListener('click', () => changePage(1));
+$('goto-form').addEventListener('submit', goToNumber);
 $('new-raffle').addEventListener('click', newRaffle);
 $('delete-raffle').addEventListener('click', deleteRaffle);
 $('config-form').addEventListener('submit', saveConfig);
