@@ -26,6 +26,7 @@ let state = loadState();
 let openNumber = null;
 let page = 0; // board page of the active raffle; only matters above PAGE_SIZE numbers
 let toastTimer;
+let configAfterNavigate = false; // set when creating a raffle: its settings dialog opens once its view is shown
 
 // ---------- State ----------
 
@@ -59,13 +60,21 @@ const activeRaffle = () => state.raffles.find((raffle) => raffle.id === state.ac
 
 // ---------- Rendering ----------
 
+function hideToast() {
+  if ($('toast').matches(':popover-open')) $('toast').hidePopover();
+}
+
 function notify(message, isError = false) {
   const toast = $('toast');
-  toast.textContent = message;
+  $('toast-text').textContent = message;
   toast.classList.toggle('toast--error', isError);
-  toast.hidden = false;
+  toast.setAttribute('role', isError ? 'alert' : 'status'); // errors interrupt screen readers
+  // A popover sits in the top layer, so the message shows above an open dialog. Re-showing raises it again.
+  // ponytail: browsers without the Popover API show no toast; add a fallback if those ever matter.
+  hideToast();
+  toast.showPopover?.();
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 7000);
+  toastTimer = setTimeout(hideToast, isError ? 15000 : 6000); // errors take longer to read
 }
 
 /** The raffle named in the URL hash, if any. It is the one open in the detail view; no hash shows the list. */
@@ -124,9 +133,8 @@ function renderDetail(raffle) {
   const totals = summarize(raffle);
 
   $('raffle-title').textContent = raffle.name;
-
-  const fields = $('config-form').elements;
-  for (const key of CONFIG_FIELDS) fields[key].value = raffle[key];
+  $('raffle-summary').textContent =
+    [raffle.prize, `${formatMoney(raffle.price)} por número`, ...drawDetails(raffle)].filter(Boolean).join(' · ');
 
   $('stats').replaceChildren(...[
     ['Vendidos', `${totals.sold} de ${raffle.count}`],
@@ -174,6 +182,8 @@ function renderDetail(raffle) {
   board.style.setProperty('--cell', `${Math.max(2.75, String(raffle.count - 1).length * 0.65 + 1)}rem`);
   board.replaceChildren(...cells);
 
+  $('ticket-empty').hidden = sold.length > 0;
+  $('ticket-table').hidden = sold.length === 0;
   $('ticket-list').replaceChildren(...sold.map((number) => {
     const ticket = raffle.tickets[number];
     const row = document.createElement('tr');
@@ -187,11 +197,34 @@ function renderDetail(raffle) {
     badge.textContent = ticket.paid ? 'Pagado' : 'Pendiente';
     row.insertCell().append(button);
     row.insertCell().textContent = ticket.name;
-    row.insertCell().textContent = ticket.phone;
+    // The phone is a link so it can be dialed with one tap.
+    const phone = document.createElement('a');
+    phone.href = `tel:${ticket.phone.replace(/[^\d+]/g, '')}`;
+    phone.textContent = ticket.phone;
+    row.insertCell().append(...(ticket.phone ? [phone] : []));
     row.insertCell().append(badge);
     row.insertCell().textContent = ticket.date;
+    row.setAttribute('role', 'row');
+    for (const cell of row.cells) cell.setAttribute('role', 'cell');
     return row;
   }));
+}
+
+/**
+ * Asks the user to confirm in a modal dialog. Resolves to true only when they accept;
+ * Cancel, Escape and navigating away all resolve to false.
+ */
+function confirmAction({ title, message, confirmLabel, danger = false }) {
+  const dialog = $('confirm-dialog');
+  $('confirm-title').textContent = title;
+  $('confirm-message').textContent = message;
+  $('confirm-accept').textContent = confirmLabel;
+  $('confirm-accept').className = danger ? 'danger-solid' : '';
+  dialog.returnValue = '';
+  dialog.showModal();
+  return new Promise((resolve) => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true });
+  });
 }
 
 // ---------- Theme ----------
@@ -267,11 +300,18 @@ function saveTicket(event) {
   notify(`Número ${padNumber(openNumber, raffle.count)} registrado a ${name} (${statusLabel(ticket).toLowerCase()}).`);
 }
 
-function releaseTicket() {
+async function releaseTicket() {
   const raffle = activeRaffle();
   const label = padNumber(openNumber, raffle.count);
-  if (!confirm(`¿Liberar el número ${label}? Se borrará el participante.`)) return;
-  delete raffle.tickets[openNumber];
+  const number = openNumber;
+  const confirmed = await confirmAction({
+    title: `¿Liberar el número ${label}?`,
+    message: `Se borrará el registro de ${raffle.tickets[number].name} y el número quedará disponible.`,
+    confirmLabel: 'Liberar número',
+    danger: true,
+  });
+  if (!confirmed) return;
+  delete raffle.tickets[number];
   commit();
   $('ticket-dialog').close();
   notify(`Número ${label} liberado.`);
@@ -296,6 +336,7 @@ function showImage(image) {
   shownImage = image;
   $('image-title').textContent = image.title;
   $('image-style-field').hidden = !image.styled;
+  $('image-canvas').setAttribute('aria-label', `${image.title}: vista previa`);
   image.draw($('image-canvas'));
   if (!$('image-dialog').open) $('image-dialog').showModal();
 }
@@ -333,7 +374,7 @@ function showReceipt() {
 /** Also runs when the style changes, to redraw the preview. */
 function showPromo() {
   const raffle = activeRaffle();
-  const style = $('image-style').value;
+  const style = document.querySelector('input[name="image-style"]:checked').value;
   showImage({
     title: 'Imagen para promocionar',
     styled: true,
@@ -385,7 +426,15 @@ async function importExcel(file) {
   const numbers = Object.keys(result.tickets);
   if (numbers.length === 0) return notify('El archivo no tiene participantes para cargar.', true);
   const replaced = numbers.filter((key) => raffle.tickets[key] && raffle.tickets[key].name !== result.tickets[key].name);
-  if (replaced.length && !confirm(`${replaced.length} número(s) ya vendidos cambiarán de participante. ¿Continuar?`)) return;
+  if (replaced.length) {
+    const confirmed = await confirmAction({
+      title: '¿Reemplazar participantes?',
+      message: `${replaced.length} número(s) ya vendidos cambiarán de participante con los datos del archivo.`,
+      confirmLabel: 'Cargar y reemplazar',
+      danger: true,
+    });
+    if (!confirmed) return;
+  }
 
   for (const key of numbers) {
     const ticket = result.tickets[key];
@@ -414,13 +463,27 @@ async function importBackup(file) {
   const warning = replaced.length
     ? ` ${replaced.length} de ellas ya existen aquí y serán reemplazadas por las del respaldo.`
     : '';
-  if (!confirm(`Se cargarán ${imported.raffles.length} rifa(s).${warning} ¿Continuar?`)) return;
+  const confirmed = await confirmAction({
+    title: '¿Cargar el respaldo?',
+    message: `Se cargarán ${imported.raffles.length} rifa(s).${warning}`,
+    confirmLabel: 'Cargar respaldo',
+    danger: replaced.length > 0,
+  });
+  if (!confirmed) return;
   state = mergeStates(state, imported);
   commit();
   notify(`${imported.raffles.length} rifa(s) cargadas.`);
 }
 
 // ---------- Raffles ----------
+
+/** Opens the settings dialog with the active raffle's current values. */
+function openConfig() {
+  const raffle = activeRaffle();
+  const fields = $('config-form').elements;
+  for (const key of CONFIG_FIELDS) fields[key].value = raffle[key];
+  $('config-dialog').showModal();
+}
 
 function saveConfig(event) {
   event.preventDefault();
@@ -429,6 +492,7 @@ function saveConfig(event) {
   if (result.error) return notify(result.error, true);
   Object.assign(raffle, result.value);
   commit();
+  $('config-dialog').close();
   notify('Datos de la rifa guardados.');
 }
 
@@ -436,14 +500,19 @@ function newRaffle() {
   const raffle = createRaffle();
   state.raffles.push(raffle);
   save();
-  location.hash = raffle.id; // opens its detail view
-  render();
-  $('config-form').elements.name.select();
+  configAfterNavigate = true; // a new raffle starts by filling in its details
+  location.hash = raffle.id; // opens its detail view, see onNavigate
 }
 
-function deleteRaffle() {
+async function deleteRaffle() {
   const raffle = activeRaffle();
-  if (!confirm(`¿Eliminar la rifa "${raffle.name}" con todos sus participantes? Esta acción no se puede deshacer.`)) return;
+  const confirmed = await confirmAction({
+    title: `¿Eliminar "${raffle.name}"?`,
+    message: 'Se borrará la rifa con todos sus participantes. Esta acción no se puede deshacer.',
+    confirmLabel: 'Eliminar rifa',
+    danger: true,
+  });
+  if (!confirmed) return;
   state.raffles = state.raffles.filter((item) => item !== raffle);
   if (state.raffles.length === 0) state.raffles.push(createRaffle());
   state.activeId = state.raffles[0].id;
@@ -459,6 +528,11 @@ function onNavigate() {
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   render();
   scrollTo(0, 0);
+  if (configAfterNavigate && routedRaffle()) {
+    openConfig();
+    $('config-form').elements.name.select();
+  }
+  configAfterNavigate = false;
 }
 
 /** Wires a button to a hidden file input and hands the chosen file to `handler`. */
@@ -484,6 +558,7 @@ darkQuery.addEventListener('change', renderThemeToggle);
 renderThemeToggle();
 $('new-raffle').addEventListener('click', newRaffle);
 $('delete-raffle').addEventListener('click', deleteRaffle);
+$('edit-raffle').addEventListener('click', openConfig);
 $('config-form').addEventListener('submit', saveConfig);
 $('board').addEventListener('click', onNumberClick);
 $('ticket-list').addEventListener('click', onNumberClick);
@@ -493,7 +568,22 @@ $('ticket-release').addEventListener('click', releaseTicket);
 $('image-download').addEventListener('click', downloadImage);
 $('image-share').addEventListener('click', shareImage);
 $('export-image').addEventListener('click', showBoardImage);
-$('image-style').replaceChildren(...PROMO_STYLES.map((style) => new Option(style.label, style.id)));
+// Promo styles are picked from chips that preview each style's colors.
+$('image-style').replaceChildren(...PROMO_STYLES.map((style, index) => {
+  const input = document.createElement('input');
+  Object.assign(input, { type: 'radio', name: 'image-style', value: style.id, checked: index === 0, className: 'sr-only' });
+  const swatch = document.createElement('span');
+  swatch.className = 'chip__swatch';
+  swatch.style.background = `linear-gradient(135deg, ${style.background.join(', ')})`;
+  const body = document.createElement('span');
+  body.className = 'chip__body';
+  body.append(swatch, style.label);
+  const chip = document.createElement('label');
+  chip.className = 'chip';
+  chip.append(input, body);
+  return chip;
+}));
+$('toast-close').addEventListener('click', hideToast);
 $('image-style').addEventListener('change', showPromo);
 $('export-promo').addEventListener('click', showPromo);
 $('export-excel').addEventListener('click', exportExcel);

@@ -2,10 +2,11 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>RifaNolo</title>
   <meta name="description" content="Administra tus rifas: registra participantes, genera recibos y exporta el tablero.">
-  <meta name="theme-color" content="#0f766e">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
@@ -46,159 +47,200 @@
     </div>
 
     <div id="detail-view" class="view" hidden>
-      <h2 id="raffle-title" class="page-title"></h2>
-
-      <section class="card" aria-labelledby="config-title">
-        <h2 id="config-title">Datos de la rifa</h2>
-        <form id="config-form" class="grid-form">
-          <label>Nombre
-            <input name="name" required maxlength="120" autocomplete="off">
-          </label>
-          <label>Premio
-            <input name="prize" maxlength="120" autocomplete="off">
-          </label>
-          <label>Valor por número
-            <input name="price" type="number" min="0" step="1" required inputmode="numeric">
-          </label>
-          <label>Cantidad de números
-            <input name="count" type="number" min="1" step="1" required inputmode="numeric">
-          </label>
-          <label>Juega con la lotería
-            <input name="lottery" list="lotteries" maxlength="120" autocomplete="off" placeholder="Elige o escribe">
-          </label>
-          <label>Fecha del sorteo
-            <input name="drawDate" type="date">
-          </label>
-          <label>Gana con
-            <input name="playsWith" list="winning-rules" maxlength="120" autocomplete="off" placeholder="Elige o escribe">
-          </label>
-          <label>Contacto para la promoción
-            <input name="contact" maxlength="120" autocomplete="off" placeholder="Nombre o teléfono">
-          </label>
-          <datalist id="lotteries">
-            <option value="Lotería de Bogotá"></option>
-            <option value="Lotería de Boyacá"></option>
-            <option value="Lotería del Cauca"></option>
-            <option value="Lotería de la Cruz Roja"></option>
-            <option value="Lotería de Cundinamarca"></option>
-            <option value="Lotería del Huila"></option>
-            <option value="Lotería de Manizales"></option>
-            <option value="Lotería de Medellín"></option>
-            <option value="Lotería del Meta"></option>
-            <option value="Lotería del Quindío"></option>
-            <option value="Lotería de Risaralda"></option>
-            <option value="Lotería de Santander"></option>
-            <option value="Lotería del Tolima"></option>
-            <option value="Lotería del Valle"></option>
-            <option value="Extra de Colombia"></option>
-            <option value="Baloto"></option>
-            <option value="Chontico Día"></option>
-            <option value="Chontico Noche"></option>
-            <option value="Paisita Día"></option>
-            <option value="Paisita Noche"></option>
-            <option value="Sinuano Día"></option>
-            <option value="Sinuano Noche"></option>
-            <option value="Dorado Mañana"></option>
-            <option value="Dorado Tarde"></option>
-            <option value="Astro Sol"></option>
-            <option value="Astro Luna"></option>
-          </datalist>
-          <datalist id="winning-rules">
-            <option value="2 últimas cifras del premio mayor"></option>
-            <option value="3 últimas cifras del premio mayor"></option>
-            <option value="4 cifras del premio mayor"></option>
-            <option value="2 primeras cifras del premio mayor"></option>
-            <option value="3 primeras cifras del premio mayor"></option>
-          </datalist>
-          <button type="submit">Guardar datos</button>
-        </form>
-        <div class="row">
-          <button type="button" id="delete-raffle" class="danger">Eliminar rifa</button>
-        </div>
-      </section>
+      <div class="section-head page-head">
+        <h2 id="raffle-title" class="page-title"></h2>
+        <button type="button" id="edit-raffle" class="secondary">Editar rifa</button>
+      </div>
+      <p id="raffle-summary" class="hint page-summary"></p>
 
       <section class="card" aria-labelledby="board-title">
         <h2 id="board-title">Tablero</h2>
         <dl id="stats" class="stats"></dl>
-        <p class="hint">Toca un número para registrar al participante, marcar el pago, ver su recibo o liberarlo.</p>
-        <p class="hint legend">
-          <span class="dot dot--paid"></span> Pagado
-          <span class="dot dot--pending"></span> Pendiente de pago
-        </p>
-        <div id="pager" class="row" hidden>
-          <button type="button" id="page-prev" class="ghost">Anterior</button>
-          <span id="page-label" aria-live="polite"></span>
-          <button type="button" id="page-next" class="ghost">Siguiente</button>
-          <form id="goto-form" class="row">
-            <label class="sr-only" for="goto-number">Ir al número</label>
-            <input id="goto-number" type="number" min="0" step="1" required placeholder="Ir al número" inputmode="numeric">
-            <button type="submit">Abrir</button>
-          </form>
+        <div class="board-layout">
+          <div class="board-main">
+            <p class="hint">Toca un número para registrar al participante, marcar el pago, ver su recibo o liberarlo.</p>
+            <p class="hint legend">
+              <span class="dot dot--paid"></span> Pagado
+              <span class="dot dot--pending"></span> Pendiente de pago
+            </p>
+            <div id="pager" class="row" hidden>
+              <button type="button" id="page-prev" class="ghost">Anterior</button>
+              <span id="page-label" aria-live="polite"></span>
+              <button type="button" id="page-next" class="ghost">Siguiente</button>
+              <form id="goto-form" class="row">
+                <label class="sr-only" for="goto-number">Ir al número</label>
+                <input id="goto-number" type="number" min="0" step="1" required placeholder="Ir al número" inputmode="numeric">
+                <button type="submit">Abrir</button>
+              </form>
+            </div>
+            <div id="board" class="board"></div>
+          </div>
+
+          <aside class="board-side" aria-label="Compartir y Excel">
+            <h3 class="eyebrow">Compartir</h3>
+            <button type="button" id="export-promo">Imagen para promocionar</button>
+            <button type="button" id="export-image" class="secondary">Imagen del tablero</button>
+            <h3 class="eyebrow">Excel</h3>
+            <button type="button" id="export-excel" class="secondary">Exportar lista a Excel</button>
+            <button type="button" id="import-excel" class="secondary">Cargar lista desde Excel</button>
+            <input type="file" id="import-excel-file" accept=".xlsx" hidden>
+            <p class="hint">Para cargar usa las columnas <strong>Numero</strong> y <strong>Participante</strong>.
+              Son opcionales <strong>Telefono</strong>, <strong>Estado</strong> (Pagado o Pendiente) y <strong>Fecha</strong>.
+              La lista exportada sirve como plantilla.</p>
+          </aside>
         </div>
-        <div id="board" class="board"></div>
-        <div class="row">
-          <button type="button" id="export-image" class="secondary">Imagen del tablero</button>
-          <button type="button" id="export-promo">Imagen para promocionar</button>
-          <button type="button" id="export-excel" class="secondary">Exportar lista a Excel</button>
-          <button type="button" id="import-excel" class="secondary">Cargar lista desde Excel</button>
-          <input type="file" id="import-excel-file" accept=".xlsx" hidden>
-        </div>
-        <p class="hint">Para cargar desde Excel usa las columnas <strong>Numero</strong> y <strong>Participante</strong>.
-          Son opcionales <strong>Telefono</strong>, <strong>Estado</strong> (Pagado o Pendiente) y <strong>Fecha</strong>.
-          La lista exportada sirve como plantilla.</p>
       </section>
 
       <section class="card" aria-labelledby="list-title">
         <h2 id="list-title">Participantes</h2>
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Número</th><th scope="col">Participante</th><th scope="col">Teléfono</th>
-                <th scope="col">Estado</th><th scope="col">Fecha</th>
+        <p id="ticket-empty" class="empty">Aún no hay números vendidos. Toca un número del tablero para registrar
+          al primer participante.</p>
+        <div id="ticket-table" class="table-scroll">
+          <!-- Explicit roles keep the table semantics when phones lay the rows out as stacked cards. -->
+          <table role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Número</th>
+                <th role="columnheader" scope="col">Participante</th>
+                <th role="columnheader" scope="col">Teléfono</th>
+                <th role="columnheader" scope="col">Estado</th>
+                <th role="columnheader" scope="col">Fecha</th>
               </tr>
             </thead>
-            <tbody id="ticket-list"></tbody>
+            <tbody id="ticket-list" role="rowgroup"></tbody>
           </table>
         </div>
       </section>
     </div>
   </main>
 
+  <dialog id="config-dialog" aria-labelledby="config-title">
+    <div class="dialog-head">
+      <h2 id="config-title">Datos de la rifa</h2>
+      <button type="button" class="icon-button" data-close aria-label="Cerrar">&times;</button>
+    </div>
+    <form id="config-form" class="grid-form">
+      <label>Nombre
+        <input name="name" required maxlength="120" autocomplete="off" autocapitalize="sentences" autofocus>
+      </label>
+      <label>Premio
+        <input name="prize" maxlength="120" autocomplete="off">
+      </label>
+      <label class="half">Valor por número
+        <input name="price" type="number" min="0" step="1" required inputmode="numeric">
+      </label>
+      <label class="half">Cantidad de números
+        <input name="count" type="number" min="1" step="1" required inputmode="numeric">
+      </label>
+      <label>Juega con la lotería
+        <input name="lottery" list="lotteries" maxlength="120" autocomplete="off" placeholder="Elige o escribe">
+      </label>
+      <label>Fecha del sorteo
+        <input name="drawDate" type="date">
+      </label>
+      <label>Gana con
+        <input name="playsWith" list="winning-rules" maxlength="120" autocomplete="off" placeholder="Elige o escribe">
+      </label>
+      <label>Contacto para la promoción
+        <input name="contact" maxlength="120" autocomplete="off" placeholder="Nombre o teléfono">
+      </label>
+      <datalist id="lotteries">
+        <option value="Lotería de Bogotá"></option>
+        <option value="Lotería de Boyacá"></option>
+        <option value="Lotería del Cauca"></option>
+        <option value="Lotería de la Cruz Roja"></option>
+        <option value="Lotería de Cundinamarca"></option>
+        <option value="Lotería del Huila"></option>
+        <option value="Lotería de Manizales"></option>
+        <option value="Lotería de Medellín"></option>
+        <option value="Lotería del Meta"></option>
+        <option value="Lotería del Quindío"></option>
+        <option value="Lotería de Risaralda"></option>
+        <option value="Lotería de Santander"></option>
+        <option value="Lotería del Tolima"></option>
+        <option value="Lotería del Valle"></option>
+        <option value="Extra de Colombia"></option>
+        <option value="Baloto"></option>
+        <option value="Chontico Día"></option>
+        <option value="Chontico Noche"></option>
+        <option value="Paisita Día"></option>
+        <option value="Paisita Noche"></option>
+        <option value="Sinuano Día"></option>
+        <option value="Sinuano Noche"></option>
+        <option value="Dorado Mañana"></option>
+        <option value="Dorado Tarde"></option>
+        <option value="Astro Sol"></option>
+        <option value="Astro Luna"></option>
+      </datalist>
+      <datalist id="winning-rules">
+        <option value="2 últimas cifras del premio mayor"></option>
+        <option value="3 últimas cifras del premio mayor"></option>
+        <option value="4 cifras del premio mayor"></option>
+        <option value="2 primeras cifras del premio mayor"></option>
+        <option value="3 primeras cifras del premio mayor"></option>
+      </datalist>
+      <div class="row form-actions">
+        <button type="button" id="delete-raffle" class="danger">Eliminar rifa</button>
+        <span class="spacer"></span>
+        <button type="submit">Guardar datos</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="ticket-dialog" aria-labelledby="ticket-title">
     <form id="ticket-form">
-      <h2 id="ticket-title"></h2>
+      <div class="dialog-head">
+        <h2 id="ticket-title"></h2>
+        <button type="button" class="icon-button" data-close aria-label="Cerrar">&times;</button>
+      </div>
       <label>Participante
-        <input name="participant" required maxlength="120" autocomplete="off">
+        <input name="participant" required maxlength="120" autocomplete="off" autocapitalize="words" enterkeyhint="done" autofocus>
       </label>
       <label>Teléfono (opcional)
         <input name="phone" type="tel" maxlength="20" autocomplete="off" inputmode="tel">
       </label>
       <label class="check">
-        <input name="paid" type="checkbox"> Pagado
+        <input name="paid" type="checkbox" role="switch" class="switch"> Pagado
       </label>
       <div class="row">
-        <button type="submit">Guardar</button>
-        <button type="button" id="ticket-receipt" class="secondary">Ver recibo</button>
         <button type="button" id="ticket-release" class="danger">Liberar número</button>
-        <button type="button" class="ghost" data-close>Cerrar</button>
+        <span class="spacer"></span>
+        <button type="button" id="ticket-receipt" class="secondary">Ver recibo</button>
+        <button type="submit">Guardar</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="image-dialog" aria-labelledby="image-title">
-    <h2 id="image-title"></h2>
-    <label id="image-style-field" hidden>Estilo
-      <select id="image-style"></select>
-    </label>
-    <canvas id="image-canvas" class="preview"></canvas>
-    <div class="row">
-      <button type="button" id="image-download">Descargar</button>
+    <div class="dialog-head">
+      <h2 id="image-title"></h2>
+      <button type="button" class="icon-button" data-close aria-label="Cerrar">&times;</button>
+    </div>
+    <fieldset id="image-style-field" class="chips" hidden>
+      <legend>Estilo</legend>
+      <div id="image-style" class="chip-row"></div>
+    </fieldset>
+    <canvas id="image-canvas" class="preview" role="img"></canvas>
+    <div class="row row--end">
       <button type="button" id="image-share" class="secondary" hidden>Compartir</button>
-      <button type="button" class="ghost" data-close>Cerrar</button>
+      <button type="button" id="image-download">Descargar</button>
     </div>
   </dialog>
 
-  <p id="toast" class="toast" role="status" aria-live="polite" hidden></p>
+  <dialog id="confirm-dialog" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-message" class="dialog-text"></p>
+      <div class="row row--end">
+        <button value="cancel" class="secondary" autofocus>Cancelar</button>
+        <button value="confirm" id="confirm-accept"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" popover="manual">
+    <span id="toast-text"></span>
+    <button type="button" id="toast-close" class="icon-button" aria-label="Cerrar aviso">&times;</button>
+  </div>
 </body>
 </html>
