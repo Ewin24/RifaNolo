@@ -16,6 +16,10 @@ const STATUS_HEADERS = ['estado', 'pago', 'status'];
 const PAID_VALUES = ['pagado', 'pago', 'si', 'sí', 'x', '1', 'true', 'paid'];
 
 const text = (value) => String(value ?? '').trim().slice(0, MAX_TEXT);
+const money = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+
+export const formatMoney = (value) => money.format(value);
+export const statusLabel = (ticket) => (ticket.paid ? 'Pagado' : 'Pendiente de pago');
 
 /** Numbers go from 0 to count-1, padded to the width of the highest one (100 -> "00".."99"). */
 export function padNumber(number, count) {

@@ -1,31 +1,25 @@
+import { drawBoard, drawReceipt } from './images.js';
 import {
   buildExportRows,
   createRaffle,
-  drawDetails,
+  formatMoney,
   mergeStates,
   normalizeState,
   PAGE_SIZE,
   padNumber,
   pageRange,
   parseImportRows,
+  statusLabel,
   summarize,
   validateConfig,
 } from './raffle.js';
 
 const STORAGE_KEY = 'rifanolo:v1';
 const THEME_KEY = 'rifanolo:theme'; // also read by theme.js
-const ACCENT = '#0f766e';
-const PENDING = '#b45309';
-const INK = '#1f2937';
-const MUTED = '#6b7280';
-const LINE = '#d1d5db';
-const FONT = 'system-ui, sans-serif';
 const CONFIG_FIELDS = ['name', 'prize', 'price', 'count', 'lottery', 'drawDate', 'playsWith'];
 
-const money = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
 const $ = (id) => document.getElementById(id);
 const today = () => new Date().toLocaleDateString('es-CO');
-const statusLabel = (ticket) => (ticket.paid ? 'Pagado' : 'Pendiente de pago');
 
 let state = loadState();
 let openNumber = null;
@@ -89,8 +83,8 @@ function render() {
     `Vendidos: ${totals.sold} de ${raffle.count}`,
     `Pagados: ${totals.paid}`,
     `Pendientes: ${totals.pending}`,
-    `Recaudado: ${money.format(totals.collected)}`,
-    `Por cobrar: ${money.format(totals.receivable)}`,
+    `Recaudado: ${formatMoney(totals.collected)}`,
+    `Por cobrar: ${formatMoney(totals.receivable)}`,
   ].join(' · ');
 
   const range = pageRange(raffle.count, page);
@@ -225,6 +219,8 @@ function releaseTicket() {
 
 // ---------- Images ----------
 
+let shownImage = null; // { title, filename, draw(canvas) } currently in the image dialog
+
 function download(blob, filename) {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
@@ -234,160 +230,54 @@ function download(blob, filename) {
 }
 
 const fileSlug = (name) => name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'rifa';
-const canvasBlob = (canvas) => new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 
-function drawReceipt(canvas, raffle, number) {
-  const ticket = raffle.tickets[number];
-  const label = padNumber(number, raffle.count);
-  const width = 600;
-  const margin = 40;
-  const rows = [
-    ['Participante', ticket.name],
-    ['Teléfono', ticket.phone],
-    ['Valor', money.format(raffle.price)],
-    ['Estado', statusLabel(ticket)],
-    ['Premio', raffle.prize],
-    ['Sorteo', drawDetails(raffle).slice(0, 2).join(' · ')],
-    ['Gana con', raffle.playsWith],
-    ['Fecha de compra', ticket.date],
-    ['Recibo', `${raffle.id.slice(0, 8).toUpperCase()}-${label}`],
-  ].filter(([, value]) => value);
+/** Opens the preview dialog, from where every generated image is downloaded or shared. */
+function showImage(image) {
+  shownImage = image;
+  $('image-title').textContent = image.title;
+  image.draw($('image-canvas'));
+  if (!$('image-dialog').open) $('image-dialog').showModal();
+}
 
-  canvas.width = width;
-  canvas.height = 340 + rows.length * 56;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, width, canvas.height);
-  // An unpaid number gets a different title and color so it cannot pass as proof of payment.
-  const color = ticket.paid ? ACCENT : PENDING;
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 0, width, 110);
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#fff';
-  ctx.font = `bold 30px ${FONT}`;
-  ctx.fillText(ticket.paid ? 'RECIBO DE COMPRA' : 'NÚMERO APARTADO', width / 2, 50);
-  ctx.font = `20px ${FONT}`;
-  ctx.fillText(raffle.name, width / 2, 85, width - margin * 2);
-
-  ctx.fillStyle = MUTED;
-  ctx.font = `18px ${FONT}`;
-  ctx.fillText('Número', width / 2, 160);
-  ctx.fillStyle = color;
-  ctx.font = `bold 120px ${FONT}`;
-  ctx.fillText(label, width / 2, 280, width - margin * 2);
-
-  rows.forEach(([name, value], index) => {
-    const y = 350 + index * 56;
-    ctx.strokeStyle = LINE;
-    ctx.beginPath();
-    ctx.moveTo(margin, y - 34);
-    ctx.lineTo(width - margin, y - 34);
-    ctx.stroke();
-    ctx.textAlign = 'left';
-    ctx.fillStyle = MUTED;
-    ctx.font = `18px ${FONT}`;
-    ctx.fillText(name, margin, y);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = INK;
-    ctx.font = `bold 20px ${FONT}`;
-    ctx.fillText(value, width - margin, y, 340);
+function shownImageFile() {
+  return new Promise((resolve) => {
+    $('image-canvas').toBlob((blob) => resolve(new File([blob], shownImage.filename, { type: 'image/png' })), 'image/png');
   });
 }
 
-/** Draws the numbers `[start, end)`: the whole raffle, or one page of a big one. */
-function drawBoard(raffle, { start, end, pages }) {
-  const [columns, cell] = raffle.count <= 100 ? [10, 64] : [20, 52];
-  const margin = 24;
-  const draw = drawDetails(raffle).join(' · ');
-  const head = draw ? 158 : 130;
-  const legend = 44;
-  const { sold, paid, pending } = summarize(raffle);
-  const canvas = document.createElement('canvas');
-  canvas.width = columns * cell + margin * 2;
-  canvas.height = head + Math.ceil((end - start) / columns) * cell + legend + margin;
-  const textWidth = canvas.width - margin * 2;
-
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = INK;
-  ctx.font = `bold 28px ${FONT}`;
-  ctx.fillText(raffle.name, margin, 46, textWidth);
-  ctx.font = `18px ${FONT}`;
-  const details = [`Valor: ${money.format(raffle.price)}`, `Vendidos: ${sold} de ${raffle.count}`];
-  if (pages > 1) details.push(`Números ${padNumber(start, raffle.count)} a ${padNumber(end - 1, raffle.count)}`);
-  if (raffle.prize) ctx.fillText(`Premio: ${raffle.prize}`, margin, 78, textWidth);
-  ctx.fillText(details.join(' · '), margin, 106, textWidth);
-  if (draw) ctx.fillText(`Sorteo: ${draw}`, margin, 134, textWidth);
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `bold ${Math.round(cell * 0.3)}px ${FONT}`;
-  // Paid: filled dot. Pending: thick ring. Free: thin outline.
-  const drawDot = (x, y, radius, ticket) => {
-    ctx.beginPath();
-    ctx.arc(x, y, ticket && !ticket.paid ? radius - 2 : radius, 0, Math.PI * 2);
-    if (ticket?.paid) {
-      ctx.fillStyle = ACCENT;
-      ctx.fill();
-    } else {
-      ctx.strokeStyle = ticket ? PENDING : LINE;
-      ctx.lineWidth = ticket ? 4 : 1;
-      ctx.stroke();
-    }
-  };
-  for (let number = start; number < end; number++) {
-    const index = number - start;
-    const x = margin + (index % columns) * cell + cell / 2;
-    const y = head + Math.floor(index / columns) * cell + cell / 2;
-    const ticket = raffle.tickets[number];
-    drawDot(x, y, cell / 2 - 4, ticket);
-    ctx.fillStyle = ticket?.paid ? '#fff' : INK;
-    ctx.fillText(padNumber(number, raffle.count), x, y, cell - 14); // long numbers are squeezed to fit the dot
-  }
-
-  const legendY = canvas.height - margin - legend / 2 + 8;
-  ctx.textAlign = 'left';
-  ctx.font = `16px ${FONT}`;
-  ctx.fillStyle = INK;
-  drawDot(margin + 12, legendY, 10, { paid: true });
-  ctx.fillStyle = INK;
-  ctx.fillText(`Pagado (${paid})`, margin + 30, legendY);
-  drawDot(margin + 172, legendY, 10, { paid: false });
-  ctx.fillText(`Pendiente de pago (${pending})`, margin + 190, legendY);
-  return canvas;
-}
-
-function showReceipt() {
-  drawReceipt($('receipt-canvas'), activeRaffle(), openNumber);
-  $('receipt-dialog').showModal();
-}
-
-function receiptFile(blob) {
-  const raffle = activeRaffle();
-  return new File([blob], `recibo-${fileSlug(raffle.name)}-${padNumber(openNumber, raffle.count)}.png`, { type: 'image/png' });
-}
-
-async function downloadReceipt() {
-  const file = receiptFile(await canvasBlob($('receipt-canvas')));
+async function downloadImage() {
+  const file = await shownImageFile();
   download(file, file.name);
 }
 
-async function shareReceipt() {
-  const file = receiptFile(await canvasBlob($('receipt-canvas')));
+async function shareImage() {
+  const file = await shownImageFile();
   try {
-    await navigator.share({ files: [file], title: 'Recibo de compra' });
+    await navigator.share({ files: [file], title: shownImage.title });
   } catch (error) {
-    if (error.name !== 'AbortError') notify('No se pudo compartir. Descarga el recibo y envíalo manualmente.', true);
+    if (error.name !== 'AbortError') notify('No se pudo compartir. Descarga la imagen y envíala manualmente.', true);
   }
 }
 
-async function exportBoardImage() {
+function showReceipt() {
+  const raffle = activeRaffle();
+  const number = openNumber;
+  showImage({
+    title: raffle.tickets[number].paid ? 'Recibo de compra' : 'Número apartado',
+    filename: `recibo-${fileSlug(raffle.name)}-${padNumber(number, raffle.count)}.png`,
+    draw: (canvas) => drawReceipt(canvas, raffle, number),
+  });
+}
+
+function showBoardImage() {
   const raffle = activeRaffle();
   const range = pageRange(raffle.count, page);
   const suffix = range.pages > 1 ? `-${padNumber(range.start, raffle.count)}-${padNumber(range.end - 1, raffle.count)}` : '';
-  download(await canvasBlob(drawBoard(raffle, range)), `tablero-${fileSlug(raffle.name)}${suffix}.png`);
+  showImage({
+    title: 'Imagen del tablero',
+    filename: `tablero-${fileSlug(raffle.name)}${suffix}.png`,
+    draw: (canvas) => drawBoard(canvas, raffle, range),
+  });
 }
 
 // ---------- Excel ----------
@@ -519,9 +409,9 @@ $('ticket-list').addEventListener('click', onNumberClick);
 $('ticket-form').addEventListener('submit', saveTicket);
 $('ticket-receipt').addEventListener('click', showReceipt);
 $('ticket-release').addEventListener('click', releaseTicket);
-$('receipt-download').addEventListener('click', downloadReceipt);
-$('receipt-share').addEventListener('click', shareReceipt);
-$('export-image').addEventListener('click', exportBoardImage);
+$('image-download').addEventListener('click', downloadImage);
+$('image-share').addEventListener('click', shareImage);
+$('export-image').addEventListener('click', showBoardImage);
 $('export-excel').addEventListener('click', exportExcel);
 $('export-backup').addEventListener('click', exportBackup);
 bindFilePicker('import-excel', 'import-excel-file', importExcel);
@@ -532,6 +422,6 @@ for (const button of document.querySelectorAll('[data-close]')) {
 
 // Sharing files (e.g. to WhatsApp) only exists on some browsers, mostly mobile.
 const probe = new File([], 'probe.png', { type: 'image/png' });
-$('receipt-share').hidden = !navigator.canShare?.({ files: [probe] });
+$('image-share').hidden = !navigator.canShare?.({ files: [probe] });
 
 render();

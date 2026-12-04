@@ -108,7 +108,7 @@
       </div>
       <div id="board" class="board"></div>
       <div class="row">
-        <button type="button" id="export-image">Descargar imagen del tablero</button>
+        <button type="button" id="export-image">Imagen del tablero</button>
         <button type="button" id="export-excel">Exportar lista a Excel</button>
         <button type="button" id="import-excel">Cargar lista desde Excel</button>
         <input type="file" id="import-excel-file" accept=".xlsx" hidden>
@@ -166,11 +166,12 @@
     </form>
   </dialog>
 
-  <dialog id="receipt-dialog" aria-label="Recibo de compra">
-    <canvas id="receipt-canvas" class="receipt"></canvas>
+  <dialog id="image-dialog" aria-labelledby="image-title">
+    <h2 id="image-title"></h2>
+    <canvas id="image-canvas" class="preview"></canvas>
     <div class="row">
-      <button type="button" id="receipt-download">Descargar</button>
-      <button type="button" id="receipt-share" hidden>Compartir</button>
+      <button type="button" id="image-download">Descargar</button>
+      <button type="button" id="image-share" hidden>Compartir</button>
       <button type="button" class="ghost" data-close>Cerrar</button>
     </div>
   </dialog>
