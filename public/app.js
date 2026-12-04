@@ -26,6 +26,7 @@ let state = loadState();
 let openNumber = null;
 let page = 0; // board page of the active raffle; only matters above PAGE_SIZE numbers
 let toastTimer;
+let configAfterNavigate = false; // set when creating a raffle: its settings dialog opens once its view is shown
 
 // ---------- State ----------
 
@@ -59,14 +60,21 @@ const activeRaffle = () => state.raffles.find((raffle) => raffle.id === state.ac
 
 // ---------- Rendering ----------
 
+function hideToast() {
+  if ($('toast').matches(':popover-open')) $('toast').hidePopover();
+}
+
 function notify(message, isError = false) {
   const toast = $('toast');
   $('toast-text').textContent = message;
   toast.classList.toggle('toast--error', isError);
   toast.setAttribute('role', isError ? 'alert' : 'status'); // errors interrupt screen readers
-  toast.hidden = false;
+  // A popover sits in the top layer, so the message shows above an open dialog. Re-showing raises it again.
+  // ponytail: browsers without the Popover API show no toast; add a fallback if those ever matter.
+  hideToast();
+  toast.showPopover?.();
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.hidden = true; }, isError ? 15000 : 6000); // errors take longer to read
+  toastTimer = setTimeout(hideToast, isError ? 15000 : 6000); // errors take longer to read
 }
 
 /** The raffle named in the URL hash, if any. It is the one open in the detail view; no hash shows the list. */
@@ -125,9 +133,8 @@ function renderDetail(raffle) {
   const totals = summarize(raffle);
 
   $('raffle-title').textContent = raffle.name;
-
-  const fields = $('config-form').elements;
-  for (const key of CONFIG_FIELDS) fields[key].value = raffle[key];
+  $('raffle-summary').textContent =
+    [raffle.prize, `${formatMoney(raffle.price)} por número`, ...drawDetails(raffle)].filter(Boolean).join(' · ');
 
   $('stats').replaceChildren(...[
     ['Vendidos', `${totals.sold} de ${raffle.count}`],
@@ -190,7 +197,11 @@ function renderDetail(raffle) {
     badge.textContent = ticket.paid ? 'Pagado' : 'Pendiente';
     row.insertCell().append(button);
     row.insertCell().textContent = ticket.name;
-    row.insertCell().textContent = ticket.phone;
+    // The phone is a link so it can be dialed with one tap.
+    const phone = document.createElement('a');
+    phone.href = `tel:${ticket.phone.replace(/[^\d+]/g, '')}`;
+    phone.textContent = ticket.phone;
+    row.insertCell().append(...(ticket.phone ? [phone] : []));
     row.insertCell().append(badge);
     row.insertCell().textContent = ticket.date;
     row.setAttribute('role', 'row');
@@ -466,6 +477,14 @@ async function importBackup(file) {
 
 // ---------- Raffles ----------
 
+/** Opens the settings dialog with the active raffle's current values. */
+function openConfig() {
+  const raffle = activeRaffle();
+  const fields = $('config-form').elements;
+  for (const key of CONFIG_FIELDS) fields[key].value = raffle[key];
+  $('config-dialog').showModal();
+}
+
 function saveConfig(event) {
   event.preventDefault();
   const raffle = activeRaffle();
@@ -473,6 +492,7 @@ function saveConfig(event) {
   if (result.error) return notify(result.error, true);
   Object.assign(raffle, result.value);
   commit();
+  $('config-dialog').close();
   notify('Datos de la rifa guardados.');
 }
 
@@ -480,9 +500,8 @@ function newRaffle() {
   const raffle = createRaffle();
   state.raffles.push(raffle);
   save();
-  location.hash = raffle.id; // opens its detail view
-  render();
-  $('config-form').elements.name.select();
+  configAfterNavigate = true; // a new raffle starts by filling in its details
+  location.hash = raffle.id; // opens its detail view, see onNavigate
 }
 
 async function deleteRaffle() {
@@ -509,6 +528,11 @@ function onNavigate() {
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   render();
   scrollTo(0, 0);
+  if (configAfterNavigate && routedRaffle()) {
+    openConfig();
+    $('config-form').elements.name.select();
+  }
+  configAfterNavigate = false;
 }
 
 /** Wires a button to a hidden file input and hands the chosen file to `handler`. */
@@ -534,6 +558,7 @@ darkQuery.addEventListener('change', renderThemeToggle);
 renderThemeToggle();
 $('new-raffle').addEventListener('click', newRaffle);
 $('delete-raffle').addEventListener('click', deleteRaffle);
+$('edit-raffle').addEventListener('click', openConfig);
 $('config-form').addEventListener('submit', saveConfig);
 $('board').addEventListener('click', onNumberClick);
 $('ticket-list').addEventListener('click', onNumberClick);
@@ -558,7 +583,7 @@ $('image-style').replaceChildren(...PROMO_STYLES.map((style, index) => {
   chip.append(input, body);
   return chip;
 }));
-$('toast-close').addEventListener('click', () => { $('toast').hidden = true; });
+$('toast-close').addEventListener('click', hideToast);
 $('image-style').addEventListener('change', showPromo);
 $('export-promo').addEventListener('click', showPromo);
 $('export-excel').addEventListener('click', exportExcel);

@@ -2,10 +2,11 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>RifaNolo</title>
   <meta name="description" content="Administra tus rifas: registra participantes, genera recibos y exporta el tablero.">
-  <meta name="theme-color" content="#0f766e">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
@@ -48,74 +49,9 @@
     <div id="detail-view" class="view" hidden>
       <div class="section-head page-head">
         <h2 id="raffle-title" class="page-title"></h2>
-        <button type="button" id="delete-raffle" class="danger">Eliminar rifa</button>
+        <button type="button" id="edit-raffle" class="secondary">Editar rifa</button>
       </div>
-
-      <section class="card" aria-labelledby="config-title">
-        <h2 id="config-title">Datos de la rifa</h2>
-        <form id="config-form" class="grid-form">
-          <label>Nombre
-            <input name="name" required maxlength="120" autocomplete="off">
-          </label>
-          <label>Premio
-            <input name="prize" maxlength="120" autocomplete="off">
-          </label>
-          <label>Valor por número
-            <input name="price" type="number" min="0" step="1" required inputmode="numeric">
-          </label>
-          <label>Cantidad de números
-            <input name="count" type="number" min="1" step="1" required inputmode="numeric">
-          </label>
-          <label>Juega con la lotería
-            <input name="lottery" list="lotteries" maxlength="120" autocomplete="off" placeholder="Elige o escribe">
-          </label>
-          <label>Fecha del sorteo
-            <input name="drawDate" type="date">
-          </label>
-          <label>Gana con
-            <input name="playsWith" list="winning-rules" maxlength="120" autocomplete="off" placeholder="Elige o escribe">
-          </label>
-          <label>Contacto para la promoción
-            <input name="contact" maxlength="120" autocomplete="off" placeholder="Nombre o teléfono">
-          </label>
-          <datalist id="lotteries">
-            <option value="Lotería de Bogotá"></option>
-            <option value="Lotería de Boyacá"></option>
-            <option value="Lotería del Cauca"></option>
-            <option value="Lotería de la Cruz Roja"></option>
-            <option value="Lotería de Cundinamarca"></option>
-            <option value="Lotería del Huila"></option>
-            <option value="Lotería de Manizales"></option>
-            <option value="Lotería de Medellín"></option>
-            <option value="Lotería del Meta"></option>
-            <option value="Lotería del Quindío"></option>
-            <option value="Lotería de Risaralda"></option>
-            <option value="Lotería de Santander"></option>
-            <option value="Lotería del Tolima"></option>
-            <option value="Lotería del Valle"></option>
-            <option value="Extra de Colombia"></option>
-            <option value="Baloto"></option>
-            <option value="Chontico Día"></option>
-            <option value="Chontico Noche"></option>
-            <option value="Paisita Día"></option>
-            <option value="Paisita Noche"></option>
-            <option value="Sinuano Día"></option>
-            <option value="Sinuano Noche"></option>
-            <option value="Dorado Mañana"></option>
-            <option value="Dorado Tarde"></option>
-            <option value="Astro Sol"></option>
-            <option value="Astro Luna"></option>
-          </datalist>
-          <datalist id="winning-rules">
-            <option value="2 últimas cifras del premio mayor"></option>
-            <option value="3 últimas cifras del premio mayor"></option>
-            <option value="4 cifras del premio mayor"></option>
-            <option value="2 primeras cifras del premio mayor"></option>
-            <option value="3 primeras cifras del premio mayor"></option>
-          </datalist>
-          <button type="submit">Guardar datos</button>
-        </form>
-      </section>
+      <p id="raffle-summary" class="hint page-summary"></p>
 
       <section class="card" aria-labelledby="board-title">
         <h2 id="board-title">Tablero</h2>
@@ -178,6 +114,79 @@
     </div>
   </main>
 
+  <dialog id="config-dialog" aria-labelledby="config-title">
+    <div class="dialog-head">
+      <h2 id="config-title">Datos de la rifa</h2>
+      <button type="button" class="icon-button" data-close aria-label="Cerrar">&times;</button>
+    </div>
+    <form id="config-form" class="grid-form">
+      <label>Nombre
+        <input name="name" required maxlength="120" autocomplete="off" autocapitalize="sentences" autofocus>
+      </label>
+      <label>Premio
+        <input name="prize" maxlength="120" autocomplete="off">
+      </label>
+      <label class="half">Valor por número
+        <input name="price" type="number" min="0" step="1" required inputmode="numeric">
+      </label>
+      <label class="half">Cantidad de números
+        <input name="count" type="number" min="1" step="1" required inputmode="numeric">
+      </label>
+      <label>Juega con la lotería
+        <input name="lottery" list="lotteries" maxlength="120" autocomplete="off" placeholder="Elige o escribe">
+      </label>
+      <label>Fecha del sorteo
+        <input name="drawDate" type="date">
+      </label>
+      <label>Gana con
+        <input name="playsWith" list="winning-rules" maxlength="120" autocomplete="off" placeholder="Elige o escribe">
+      </label>
+      <label>Contacto para la promoción
+        <input name="contact" maxlength="120" autocomplete="off" placeholder="Nombre o teléfono">
+      </label>
+      <datalist id="lotteries">
+        <option value="Lotería de Bogotá"></option>
+        <option value="Lotería de Boyacá"></option>
+        <option value="Lotería del Cauca"></option>
+        <option value="Lotería de la Cruz Roja"></option>
+        <option value="Lotería de Cundinamarca"></option>
+        <option value="Lotería del Huila"></option>
+        <option value="Lotería de Manizales"></option>
+        <option value="Lotería de Medellín"></option>
+        <option value="Lotería del Meta"></option>
+        <option value="Lotería del Quindío"></option>
+        <option value="Lotería de Risaralda"></option>
+        <option value="Lotería de Santander"></option>
+        <option value="Lotería del Tolima"></option>
+        <option value="Lotería del Valle"></option>
+        <option value="Extra de Colombia"></option>
+        <option value="Baloto"></option>
+        <option value="Chontico Día"></option>
+        <option value="Chontico Noche"></option>
+        <option value="Paisita Día"></option>
+        <option value="Paisita Noche"></option>
+        <option value="Sinuano Día"></option>
+        <option value="Sinuano Noche"></option>
+        <option value="Dorado Mañana"></option>
+        <option value="Dorado Tarde"></option>
+        <option value="Astro Sol"></option>
+        <option value="Astro Luna"></option>
+      </datalist>
+      <datalist id="winning-rules">
+        <option value="2 últimas cifras del premio mayor"></option>
+        <option value="3 últimas cifras del premio mayor"></option>
+        <option value="4 cifras del premio mayor"></option>
+        <option value="2 primeras cifras del premio mayor"></option>
+        <option value="3 primeras cifras del premio mayor"></option>
+      </datalist>
+      <div class="row form-actions">
+        <button type="button" id="delete-raffle" class="danger">Eliminar rifa</button>
+        <span class="spacer"></span>
+        <button type="submit">Guardar datos</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="ticket-dialog" aria-labelledby="ticket-title">
     <form id="ticket-form">
       <div class="dialog-head">
@@ -185,7 +194,7 @@
         <button type="button" class="icon-button" data-close aria-label="Cerrar">&times;</button>
       </div>
       <label>Participante
-        <input name="participant" required maxlength="120" autocomplete="off">
+        <input name="participant" required maxlength="120" autocomplete="off" autocapitalize="words" enterkeyhint="done" autofocus>
       </label>
       <label>Teléfono (opcional)
         <input name="phone" type="tel" maxlength="20" autocomplete="off" inputmode="tel">
@@ -229,7 +238,7 @@
     </form>
   </dialog>
 
-  <div id="toast" class="toast" role="status" hidden>
+  <div id="toast" class="toast" role="status" popover="manual">
     <span id="toast-text"></span>
     <button type="button" id="toast-close" class="icon-button" aria-label="Cerrar aviso">&times;</button>
   </div>
