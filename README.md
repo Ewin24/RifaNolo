@@ -17,7 +17,7 @@ Llevar la rifa en un cuaderno y un chat de WhatsApp se volvió un desorden rápi
 - **Imagen del tablero:** para mostrar qué números siguen libres.
 - **Imagen para promocionar:** cuatro estilos (Fiesta, Elegante, Minimalista y Neón) con el premio, el valor, el sorteo y un contacto.
 - **Excel:** exporta la lista y carga una lista existente, por si la rifa ya iba empezada.
-- **Varias rifas** a la vez, con modo claro y oscuro.
+- **Varias rifas** a la vez: la página abre en el listado de tus rifas y cada una tiene su propia vista. Con modo claro y oscuro.
 
 ## Dónde quedan los datos
 
