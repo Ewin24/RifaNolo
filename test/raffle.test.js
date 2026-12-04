@@ -68,11 +68,13 @@ test('validateConfig rejects shrinking below a sold number', () => {
   const input = {
     name: 'Rifa', prize: 'TV', price: '5000', count: '50',
     lottery: ' Lotería de Medellín ', drawDate: '2026-12-24', playsWith: '2 últimas cifras del premio mayor',
+    contact: ' 300 123 4567 ',
   };
   assert.match(validateConfig(input, { 80: { name: 'Ana', date: '' } }).error, /80/);
   assert.deepEqual(validateConfig(input, { 10: { name: 'Ana', date: '' } }).value, {
     name: 'Rifa', prize: 'TV', price: 5000, count: 50,
     lottery: 'Lotería de Medellín', drawDate: '2026-12-24', playsWith: '2 últimas cifras del premio mayor',
+    contact: '300 123 4567',
   });
   assert.equal(validateConfig({ ...input, drawDate: 'mañana' }).value.drawDate, '');
   assert.ok(validateConfig({ ...input, count: '0' }).error);
@@ -112,6 +114,7 @@ test('normalizeState moves the old free-text draw field into the lottery', () =>
   const [raffle] = normalizeState({ raffles: [{ id: 'a', name: 'Old', draw: '24 dic · Lotería de Medellín' }] }).raffles;
   assert.equal(raffle.lottery, '24 dic · Lotería de Medellín');
   assert.equal(raffle.drawDate, '');
+  assert.equal(raffle.contact, ''); // raffles saved before the promo contact existed
   assert.equal('draw' in raffle, false);
 });
 

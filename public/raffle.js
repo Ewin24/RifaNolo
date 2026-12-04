@@ -36,6 +36,7 @@ export function createRaffle() {
     lottery: '',
     drawDate: '',
     playsWith: '',
+    contact: '',
     tickets: {},
   };
 }
@@ -73,6 +74,7 @@ export function validateConfig(input, tickets = {}) {
       lottery: text(input.lottery),
       drawDate: isoDate(text(input.drawDate)),
       playsWith: text(input.playsWith),
+      contact: text(input.contact),
     },
   };
 }
@@ -173,6 +175,7 @@ function normalizeRaffle(raw) {
     lottery: text(raw?.lottery) || text(raw?.draw), // `draw` was the single free-text field of early versions
     drawDate: isoDate(text(raw?.drawDate)),
     playsWith: text(raw?.playsWith),
+    contact: text(raw?.contact),
     tickets,
   };
 }

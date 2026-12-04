@@ -1,4 +1,4 @@
-import { drawBoard, drawReceipt } from './images.js';
+import { drawBoard, drawPromo, drawReceipt, PROMO_STYLES } from './images.js';
 import {
   buildExportRows,
   createRaffle,
@@ -16,7 +16,7 @@ import {
 
 const STORAGE_KEY = 'rifanolo:v1';
 const THEME_KEY = 'rifanolo:theme'; // also read by theme.js
-const CONFIG_FIELDS = ['name', 'prize', 'price', 'count', 'lottery', 'drawDate', 'playsWith'];
+const CONFIG_FIELDS = ['name', 'prize', 'price', 'count', 'lottery', 'drawDate', 'playsWith', 'contact'];
 
 const $ = (id) => document.getElementById(id);
 const today = () => new Date().toLocaleDateString('es-CO');
@@ -219,7 +219,7 @@ function releaseTicket() {
 
 // ---------- Images ----------
 
-let shownImage = null; // { title, filename, draw(canvas) } currently in the image dialog
+let shownImage = null; // { title, filename, draw(canvas), styled? } currently in the image dialog
 
 function download(blob, filename) {
   const link = document.createElement('a');
@@ -235,6 +235,7 @@ const fileSlug = (name) => name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/
 function showImage(image) {
   shownImage = image;
   $('image-title').textContent = image.title;
+  $('image-style-field').hidden = !image.styled;
   image.draw($('image-canvas'));
   if (!$('image-dialog').open) $('image-dialog').showModal();
 }
@@ -266,6 +267,18 @@ function showReceipt() {
     title: raffle.tickets[number].paid ? 'Recibo de compra' : 'Número apartado',
     filename: `recibo-${fileSlug(raffle.name)}-${padNumber(number, raffle.count)}.png`,
     draw: (canvas) => drawReceipt(canvas, raffle, number),
+  });
+}
+
+/** Also runs when the style changes, to redraw the preview. */
+function showPromo() {
+  const raffle = activeRaffle();
+  const style = $('image-style').value;
+  showImage({
+    title: 'Imagen para promocionar',
+    styled: true,
+    filename: `promo-${fileSlug(raffle.name)}-${style}.png`,
+    draw: (canvas) => drawPromo(canvas, raffle, style),
   });
 }
 
@@ -412,6 +425,9 @@ $('ticket-release').addEventListener('click', releaseTicket);
 $('image-download').addEventListener('click', downloadImage);
 $('image-share').addEventListener('click', shareImage);
 $('export-image').addEventListener('click', showBoardImage);
+$('image-style').replaceChildren(...PROMO_STYLES.map((style) => new Option(style.label, style.id)));
+$('image-style').addEventListener('change', showPromo);
+$('export-promo').addEventListener('click', showPromo);
 $('export-excel').addEventListener('click', exportExcel);
 $('export-backup').addEventListener('click', exportBackup);
 bindFilePicker('import-excel', 'import-excel-file', importExcel);
