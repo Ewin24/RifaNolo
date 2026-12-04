@@ -225,6 +225,10 @@ button.secondary:hover, button.ghost:hover, .button.secondary:hover { background
 button.danger { color: var(--danger); background: var(--surface); border-color: var(--danger-line); }
 button.danger:hover { background: var(--danger-subtle); }
 
+/* Confirms a destructive action. */
+button.danger-solid { background: #dc2626; }
+button.danger-solid:hover { background: #b91c1c; }
+
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 /* ---------- Board ---------- */
@@ -315,6 +319,9 @@ dialog {
 dialog::backdrop { background: rgb(2 6 23 / 0.6); backdrop-filter: blur(3px); }
 dialog form { display: grid; gap: 1rem; }
 dialog .row { margin-top: 1rem; }
+dialog h2 { margin: 0; overflow-wrap: anywhere; }
+.dialog-text { margin: 0; color: var(--muted); }
+.row--end { justify-content: flex-end; }
 
 .preview { display: block; width: 100%; height: auto; margin-top: 0.75rem; border: 1px solid var(--line); border-radius: 0.5rem; }
 

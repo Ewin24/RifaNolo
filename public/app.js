@@ -194,6 +194,23 @@ function renderDetail(raffle) {
   }));
 }
 
+/**
+ * Asks the user to confirm in a modal dialog. Resolves to true only when they accept;
+ * Cancel, Escape and navigating away all resolve to false.
+ */
+function confirmAction({ title, message, confirmLabel, danger = false }) {
+  const dialog = $('confirm-dialog');
+  $('confirm-title').textContent = title;
+  $('confirm-message').textContent = message;
+  $('confirm-accept').textContent = confirmLabel;
+  $('confirm-accept').className = danger ? 'danger-solid' : '';
+  dialog.returnValue = '';
+  dialog.showModal();
+  return new Promise((resolve) => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true });
+  });
+}
+
 // ---------- Theme ----------
 
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
@@ -267,11 +284,18 @@ function saveTicket(event) {
   notify(`Número ${padNumber(openNumber, raffle.count)} registrado a ${name} (${statusLabel(ticket).toLowerCase()}).`);
 }
 
-function releaseTicket() {
+async function releaseTicket() {
   const raffle = activeRaffle();
   const label = padNumber(openNumber, raffle.count);
-  if (!confirm(`¿Liberar el número ${label}? Se borrará el participante.`)) return;
-  delete raffle.tickets[openNumber];
+  const number = openNumber;
+  const confirmed = await confirmAction({
+    title: `¿Liberar el número ${label}?`,
+    message: `Se borrará el registro de ${raffle.tickets[number].name} y el número quedará disponible.`,
+    confirmLabel: 'Liberar número',
+    danger: true,
+  });
+  if (!confirmed) return;
+  delete raffle.tickets[number];
   commit();
   $('ticket-dialog').close();
   notify(`Número ${label} liberado.`);
@@ -385,7 +409,15 @@ async function importExcel(file) {
   const numbers = Object.keys(result.tickets);
   if (numbers.length === 0) return notify('El archivo no tiene participantes para cargar.', true);
   const replaced = numbers.filter((key) => raffle.tickets[key] && raffle.tickets[key].name !== result.tickets[key].name);
-  if (replaced.length && !confirm(`${replaced.length} número(s) ya vendidos cambiarán de participante. ¿Continuar?`)) return;
+  if (replaced.length) {
+    const confirmed = await confirmAction({
+      title: '¿Reemplazar participantes?',
+      message: `${replaced.length} número(s) ya vendidos cambiarán de participante con los datos del archivo.`,
+      confirmLabel: 'Cargar y reemplazar',
+      danger: true,
+    });
+    if (!confirmed) return;
+  }
 
   for (const key of numbers) {
     const ticket = result.tickets[key];
@@ -414,7 +446,13 @@ async function importBackup(file) {
   const warning = replaced.length
     ? ` ${replaced.length} de ellas ya existen aquí y serán reemplazadas por las del respaldo.`
     : '';
-  if (!confirm(`Se cargarán ${imported.raffles.length} rifa(s).${warning} ¿Continuar?`)) return;
+  const confirmed = await confirmAction({
+    title: '¿Cargar el respaldo?',
+    message: `Se cargarán ${imported.raffles.length} rifa(s).${warning}`,
+    confirmLabel: 'Cargar respaldo',
+    danger: replaced.length > 0,
+  });
+  if (!confirmed) return;
   state = mergeStates(state, imported);
   commit();
   notify(`${imported.raffles.length} rifa(s) cargadas.`);
@@ -441,9 +479,15 @@ function newRaffle() {
   $('config-form').elements.name.select();
 }
 
-function deleteRaffle() {
+async function deleteRaffle() {
   const raffle = activeRaffle();
-  if (!confirm(`¿Eliminar la rifa "${raffle.name}" con todos sus participantes? Esta acción no se puede deshacer.`)) return;
+  const confirmed = await confirmAction({
+    title: `¿Eliminar "${raffle.name}"?`,
+    message: 'Se borrará la rifa con todos sus participantes. Esta acción no se puede deshacer.',
+    confirmLabel: 'Eliminar rifa',
+    danger: true,
+  });
+  if (!confirmed) return;
   state.raffles = state.raffles.filter((item) => item !== raffle);
   if (state.raffles.length === 0) state.raffles.push(createRaffle());
   state.activeId = state.raffles[0].id;
