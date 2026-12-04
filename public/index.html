@@ -3,8 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>RifaNolo</title>
-  <meta name="description" content="Administra tus rifas: registra participantes, genera recibos y exporta el tablero.">
+  <title>RifaNolo: crea y administra tus rifas gratis</title>
+  <meta name="description" content="RifaNolo es una herramienta gratuita para organizar rifas: tablero de números, participantes y pagos, recibos, imágenes para promocionar y lista en Excel. Sin registro: los datos se guardan en tu navegador.">
+  <link rel="canonical" href="https://rifanolo.edwintrigos.workers.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RifaNolo">
+  <meta property="og:locale" content="es_CO">
+  <meta property="og:title" content="RifaNolo: crea y administra tus rifas gratis">
+  <meta property="og:description" content="Tablero de números, pagos, recibos e imágenes para promocionar tu rifa. Gratis y sin registro.">
+  <meta property="og:url" content="https://rifanolo.edwintrigos.workers.dev/">
+  <meta property="og:image" content="https://rifanolo.edwintrigos.workers.dev/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="RifaNolo: organiza tu rifa sin cuadernos ni enredos">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- A data block, not a script: the Content-Security-Policy does not apply to it. -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "RifaNolo",
+    "url": "https://rifanolo.edwintrigos.workers.dev/",
+    "image": "https://rifanolo.edwintrigos.workers.dev/og-image.png",
+    "description": "RifaNolo es una herramienta gratuita para organizar rifas: tablero de números, participantes y pagos, recibos, imágenes para promocionar y lista en Excel. Sin registro: los datos se guardan en tu navegador.",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Any",
+    "inLanguage": "es",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "COP" }
+  }
+  </script>
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -17,7 +45,7 @@
 </head>
 <body>
   <header class="top">
-    <h1><a href="#" class="brand"><img src="icon.svg" alt="" width="32" height="32">RifaNolo</a></h1>
+    <a href="#" class="brand"><img src="icon.svg" alt="" width="32" height="32">RifaNolo</a>
     <div class="row">
       <a href="#" id="back-link" class="button secondary" hidden>Mis rifas</a>
       <button type="button" id="theme-toggle" class="secondary"></button>
@@ -25,7 +53,25 @@
   </header>
 
   <main>
+    <noscript><p class="card">RifaNolo necesita JavaScript para funcionar. Actívalo en tu navegador y recarga la página.</p></noscript>
+
     <div id="list-view" class="view">
+      <section id="hero" class="hero">
+        <div>
+          <p class="hero__kicker">Gratis · Sin registro · Desde el celular</p>
+          <h1>Organiza tu rifa sin cuadernos ni enredos</h1>
+          <p class="hero__lead">Marca los números vendidos en un tablero, lleva quién pagó y quién debe, entrega recibos
+            y comparte una imagen lista para WhatsApp.</p>
+          <button type="button" id="hero-new">Crear una rifa</button>
+        </div>
+        <div class="hero__board" aria-hidden="true">
+          <span class="is-paid"></span><span></span><span class="is-paid"></span><span></span><span></span>
+          <span></span><span class="is-pending"></span><span></span><span class="is-paid"></span><span></span>
+          <span class="is-paid"></span><span></span><span class="is-paid"></span><span></span><span class="is-pending"></span>
+          <span></span><span class="is-paid"></span><span></span><span></span><span class="is-paid"></span>
+        </div>
+      </section>
+
       <section class="card" aria-labelledby="raffles-title">
         <div class="section-head">
           <h2 id="raffles-title">Mis rifas</h2>
@@ -44,11 +90,99 @@
           <input type="file" id="import-backup-file" accept=".json,application/json" hidden>
         </div>
       </section>
+
+      <section class="card" aria-labelledby="features-title">
+        <h2 id="features-title">Qué puedes hacer con RifaNolo</h2>
+        <ul class="feature-grid">
+          <li class="feature">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/></svg>
+            <h3>Tablero de números</h3>
+            <p>De 100 números a varios miles. Toca uno para registrar al participante y mira de un vistazo cuáles
+              están libres, pagados o pendientes.</p>
+          </li>
+          <li class="feature">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+            <h3>Pagos y cobros</h3>
+            <p>Marca cada número como pagado o pendiente, guarda el teléfono del participante y revisa cuánto has
+              recaudado y cuánto falta por cobrar.</p>
+          </li>
+          <li class="feature">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>
+            <h3>Recibos de compra</h3>
+            <p>Genera un recibo en imagen por cada número vendido y envíaselo al comprador.</p>
+          </li>
+          <li class="feature">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5-8 9"/></svg>
+            <h3>Imágenes para promocionar</h3>
+            <p>Crea la imagen de tu rifa en cuatro estilos, con el premio, el valor, la lotería y la fecha, lista
+              para estados y grupos de WhatsApp.</p>
+          </li>
+          <li class="feature">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>
+            <h3>Lista en Excel</h3>
+            <p>Exporta los participantes a Excel o carga una lista que ya tengas empezada.</p>
+          </li>
+          <li class="feature">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg>
+            <h3>Varias rifas y respaldo</h3>
+            <p>Administra varias rifas a la vez y llévalas a otro equipo con un archivo de respaldo.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="card" aria-labelledby="steps-title">
+        <h2 id="steps-title">Cómo funciona</h2>
+        <ol class="feature-grid steps">
+          <li class="feature">
+            <h3>Crea la rifa</h3>
+            <p>Pon el nombre, el premio, el valor y cuántos números tiene. Elige con qué lotería juega y la fecha
+              del sorteo.</p>
+          </li>
+          <li class="feature">
+            <h3>Vende y registra</h3>
+            <p>Cada vez que vendas, toca el número en el tablero y anota al participante y si ya pagó.</p>
+          </li>
+          <li class="feature">
+            <h3>Comparte y cobra</h3>
+            <p>Envía el recibo, publica el tablero actualizado y revisa quién falta por pagar.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="card faq" aria-labelledby="faq-title">
+        <h2 id="faq-title">Preguntas frecuentes</h2>
+        <details>
+          <summary>¿RifaNolo es gratis?</summary>
+          <p>Sí. No tiene costo, anuncios ni planes de pago.</p>
+        </details>
+        <details>
+          <summary>¿Tengo que crear una cuenta?</summary>
+          <p>No. Abres la página y empiezas; no pide correo ni contraseña.</p>
+        </details>
+        <details>
+          <summary>¿Dónde se guardan mis datos?</summary>
+          <p>Solo en el navegador de tu dispositivo; no se envían a ningún servidor. Si borras los datos del
+            navegador se pierden, así que conviene exportar un respaldo de vez en cuando.</p>
+        </details>
+        <details>
+          <summary>¿Cómo se elige el ganador?</summary>
+          <p>RifaNolo no hace el sorteo. Tú defines con qué lotería juega la rifa y con qué cifras se gana, por
+            ejemplo las dos últimas del premio mayor, y el resultado de esa lotería decide.</p>
+        </details>
+        <details>
+          <summary>¿Cuántos números puede tener una rifa?</summary>
+          <p>Los que necesites: 100 (del 00 al 99), 1.000 o más. No hay un máximo.</p>
+        </details>
+        <details>
+          <summary>¿Funciona en el celular?</summary>
+          <p>Sí. Está pensada para usarse con el pulgar y puedes agregarla a la pantalla de inicio como una app.</p>
+        </details>
+      </section>
     </div>
 
     <div id="detail-view" class="view" hidden>
       <div class="section-head page-head">
-        <h2 id="raffle-title" class="page-title"></h2>
+        <h1 id="raffle-title" class="page-title"></h1>
         <button type="button" id="edit-raffle" class="secondary">Editar rifa</button>
       </div>
       <p id="raffle-summary" class="hint page-summary"></p>
@@ -113,6 +247,11 @@
       </section>
     </div>
   </main>
+
+  <footer class="site-footer">
+    <p>RifaNolo nació para ayudar a un amigo a pagar un comparendo de tránsito. Hoy sirve para cualquier rifa.</p>
+    <p><a href="https://github.com/Ewin24/RifaNolo" rel="noopener">Código en GitHub</a></p>
+  </footer>
 
   <dialog id="config-dialog" aria-labelledby="config-title">
     <div class="dialog-head">

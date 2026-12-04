@@ -60,6 +60,8 @@ const activeRaffle = () => state.raffles.find((raffle) => raffle.id === state.ac
 
 // ---------- Rendering ----------
 
+const HOME_TITLE = document.title; // the descriptive title written in index.html
+
 function hideToast() {
   if ($('toast').matches(':popover-open')) $('toast').hidePopover();
 }
@@ -85,7 +87,7 @@ function render() {
   $('list-view').hidden = Boolean(raffle);
   $('detail-view').hidden = !raffle;
   $('back-link').hidden = !raffle;
-  document.title = raffle ? `${raffle.name} · RifaNolo` : 'RifaNolo';
+  document.title = raffle ? `${raffle.name} · RifaNolo` : HOME_TITLE;
   if (raffle) {
     state.activeId = raffle.id;
     renderDetail(raffle);
@@ -96,6 +98,7 @@ function render() {
 
 /** One card per raffle, linking to its detail view. */
 function renderList() {
+  $('hero').classList.toggle('hero--compact', state.raffles.some((raffle) => Object.keys(raffle.tickets).length > 0));
   $('raffle-list').replaceChildren(...state.raffles.map((raffle) => {
     const totals = summarize(raffle);
     const line = (className, text) => {
@@ -557,6 +560,7 @@ $('theme-toggle').hidden = !CSS.supports('color', 'light-dark(#000, #fff)'); // 
 darkQuery.addEventListener('change', renderThemeToggle);
 renderThemeToggle();
 $('new-raffle').addEventListener('click', newRaffle);
+$('hero-new').addEventListener('click', newRaffle);
 $('delete-raffle').addEventListener('click', deleteRaffle);
 $('edit-raffle').addEventListener('click', openConfig);
 $('config-form').addEventListener('submit', saveConfig);

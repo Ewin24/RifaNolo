@@ -1,7 +1,7 @@
 {
   "name": "RifaNolo",
   "short_name": "RifaNolo",
-  "description": "Administra tus rifas: registra participantes, genera recibos y exporta el tablero.",
+  "description": "Organiza tus rifas gratis: tablero de números, participantes y pagos, recibos, imágenes para promocionar y lista en Excel.",
   "lang": "es",
   "start_url": "/",
   "display": "standalone",

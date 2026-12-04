@@ -90,7 +90,7 @@ h2 { margin-bottom: 1rem; font-size: 1.05rem; font-weight: 600; }
   backdrop-filter: blur(10px);
 }
 
-.brand { display: flex; gap: 0.6rem; align-items: center; color: inherit; text-decoration: none; }
+.brand { display: flex; gap: 0.6rem; align-items: center; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; color: inherit; text-decoration: none; }
 .brand img { border-radius: 0.5rem; }
 
 main {
@@ -179,6 +179,85 @@ progress {
 progress::-webkit-progress-bar { background: var(--subtle); }
 progress::-webkit-progress-value { background: var(--accent); }
 progress::-moz-progress-bar { background: var(--accent); }
+
+/* ---------- Home: what the app is, for first-time visitors and search engines ---------- */
+
+.hero {
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 2rem 1.5rem;
+  color: #fff;
+  background: linear-gradient(135deg, #0f766e, #134e4a);
+  border-radius: 1rem;
+  box-shadow: var(--shadow);
+}
+
+.hero h1 { font-size: clamp(1.6rem, 5vw, 2.5rem); font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; }
+.hero__kicker { margin: 0 0 0.5rem; font-size: 0.8rem; font-weight: 600; color: #ccfbf1; text-transform: uppercase; letter-spacing: 0.04em; }
+.hero__lead { max-width: 34rem; margin: 0.75rem 0 1.25rem; font-size: 1.05rem; color: #ccfbf1; }
+.hero button { color: #115e59; background: #fff; }
+.hero button:hover { background: #ccfbf1; }
+.hero :focus-visible { outline-color: #fff; }
+
+/* A decorative sample board: filled dots are paid numbers, amber rings are pending ones. */
+.hero__board { display: none; grid-template-columns: repeat(5, 2.25rem); gap: 0.5rem; }
+.hero__board span { aspect-ratio: 1; border: 2px solid rgb(255 255 255 / 0.45); border-radius: 50%; }
+.hero__board .is-paid { background: #fff; border-color: #fff; }
+.hero__board .is-pending { border: 4px solid #fbbf24; }
+
+@media (min-width: 48rem) {
+  .hero { grid-template-columns: 1fr auto; padding: 2.5rem; }
+  .hero__board { display: grid; }
+}
+
+/* Once there are sold numbers the visitor knows the app: the hero shrinks to a slim banner. */
+.hero--compact { padding: 0.85rem 1.25rem; }
+.hero--compact h1 { font-size: 1.1rem; font-weight: 700; }
+.hero--compact > :not(:first-child), .hero--compact div > :not(h1) { display: none; }
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1.25rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.feature { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.75rem; align-content: start; }
+.feature h3 { margin: 0; font-size: 0.95rem; font-weight: 600; }
+.feature p { grid-column: 2; margin: 0; font-size: 0.875rem; color: var(--muted); }
+
+.feature svg, .steps .feature::before {
+  grid-row: span 2;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--paid-ink);
+  background: var(--paid-bg);
+  border-radius: 0.65rem;
+}
+
+.feature svg { padding: 0.55rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.steps { counter-reset: step; }
+.steps .feature::before { display: grid; place-items: center; font-weight: 700; content: counter(step); counter-increment: step; }
+
+.faq details { border-top: 1px solid var(--line); }
+.faq summary { padding: 0.85rem 0; font-weight: 600; cursor: pointer; }
+.faq details p { margin: 0 0 1rem; font-size: 0.9rem; color: var(--muted); }
+
+.site-footer {
+  max-width: 60rem;
+  padding: 0 1rem calc(2rem + env(safe-area-inset-bottom));
+  margin: 0 auto;
+  font-size: 0.85rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.site-footer p { margin: 0.25rem 0; }
+.site-footer a { color: inherit; text-underline-offset: 0.15em; }
 
 /* ---------- Form controls ---------- */
 
@@ -477,6 +556,8 @@ td a { color: inherit; text-underline-offset: 0.15em; }
   .top { gap: 0.5rem; padding-block: 0.5rem; }
   .top button, .top .button { min-height: 2.5rem; padding-inline: 0.75rem; }
   main { gap: 0.75rem; padding: 0.75rem 0.5rem calc(4.5rem + env(safe-area-inset-bottom)); }
+  .hero { padding: 1.25rem 1rem; border-radius: 0.85rem; }
+  .hero--compact { padding-block: 0.75rem; }
   .view { gap: 0.75rem; }
   .card { padding: 0.85rem; border-radius: 0.85rem; }
   .page-head, .page-summary { padding-inline: 0.35rem; }
