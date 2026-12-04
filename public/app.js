@@ -207,6 +207,13 @@ function renderDetail(raffle) {
     row.insertCell().append(...(ticket.phone ? [phone] : []));
     row.insertCell().append(badge);
     row.insertCell().textContent = ticket.date;
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'secondary';
+    edit.textContent = 'Editar';
+    edit.setAttribute('aria-label', `Editar número ${button.textContent}, ${ticket.name}`);
+    row.insertCell().append(edit);
+    row.dataset.number = number; // the whole row opens the ticket, see onNumberClick
     row.setAttribute('role', 'row');
     for (const cell of row.cells) cell.setAttribute('role', 'cell');
     return row;
@@ -264,6 +271,7 @@ function openTicket(number) {
 }
 
 function onNumberClick(event) {
+  if (event.target.closest('a')) return; // the phone link dials instead
   const target = event.target.closest('[data-number]');
   if (target) openTicket(Number(target.dataset.number));
 }
