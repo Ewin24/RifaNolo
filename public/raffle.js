@@ -192,6 +192,33 @@ export function normalizeState(data) {
 }
 
 /** Imported raffles replace the ones with the same id; all others are kept. */
+/** Lowercase and without accents, so "perez" finds "Pérez". */
+const fold = (value) => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Sold numbers, ascending, that match a search (name, phone or number) and a status: 'all', 'paid' or 'pending'. */
+export function filterTickets(raffle, query = '', status = 'all') {
+  const needle = fold(query.trim());
+  return Object.keys(raffle.tickets).map(Number).sort((a, b) => a - b).filter((number) => {
+    const ticket = raffle.tickets[number];
+    if (status !== 'all' && ticket.paid !== (status === 'paid')) return false;
+    return !needle || [ticket.name, ticket.phone, padNumber(number, raffle.count)].some((value) => fold(value).includes(needle));
+  });
+}
+
+/** A WhatsApp chat link with a ready message for whoever holds a number, or null without a usable phone. */
+export function whatsappLink(raffle, number) {
+  const ticket = raffle.tickets[number];
+  let phone = (ticket?.phone ?? '').replace(/\D/g, '');
+  // ponytail: a ten-digit number starting with 3 is taken as a Colombian mobile; add a country setting if raffles run elsewhere.
+  if (/^3\d{9}$/.test(phone)) phone = `57${phone}`;
+  if (phone.length < 10) return null;
+  const label = padNumber(number, raffle.count);
+  const message = ticket.paid
+    ? `Hola ${ticket.name}, tu número ${label} de la rifa "${raffle.name}" ya está pagado. ¡Gracias y mucha suerte!`
+    : `Hola ${ticket.name}, te recuerdo el pago del número ${label} de la rifa "${raffle.name}": ${formatMoney(raffle.price)}. ¡Gracias!`;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+}
+
 const DAY_MS = 86_400_000;
 const BACKUP_REMINDER_DAYS = 7;
 

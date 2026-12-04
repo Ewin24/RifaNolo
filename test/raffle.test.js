@@ -6,6 +6,7 @@ import {
   buildExportRows,
   createRaffle,
   drawDetails,
+  filterTickets,
   mergeStates,
   normalizeState,
   padNumber,
@@ -13,6 +14,7 @@ import {
   parseImportRows,
   summarize,
   validateConfig,
+  whatsappLink,
 } from '../public/raffle.js';
 
 // The vendored build is a classic browser script that defines a global XLSX.
@@ -170,4 +172,33 @@ test('backupReminder speaks up only when sold numbers are missing from the last 
   assert.equal(backupReminder(sold, { changedAt: now - 9 * day, backupAt: now - 8 * day }, now), null); // nothing new
   assert.equal(backupReminder(sold, { changedAt: now, backupAt: now - 6 * day }, now), null); // recent enough
   assert.match(backupReminder(sold, { changedAt: now, backupAt: now - 7.5 * day }, now), /Hace 7 días/);
+});
+
+test('filterTickets narrows sold numbers by text and payment status', () => {
+  const raffle = { count: 100, tickets: {
+    7: { name: 'Ana Pérez', phone: '300 123 4567', paid: true },
+    8: { name: 'Luis Gómez', phone: '', paid: false },
+    23: { name: 'Marta Ruiz', phone: '3109876543', paid: false },
+  } };
+  assert.deepEqual(filterTickets(raffle), [7, 8, 23]);
+  assert.deepEqual(filterTickets(raffle, ' perez '), [7]); // accents and case do not matter
+  assert.deepEqual(filterTickets(raffle, '310'), [23]);
+  assert.deepEqual(filterTickets(raffle, '08'), [8]);
+  assert.deepEqual(filterTickets(raffle, '', 'pending'), [8, 23]);
+  assert.deepEqual(filterTickets(raffle, 'ana', 'pending'), []);
+});
+
+test('whatsappLink writes a message that matches the payment status', () => {
+  const raffle = { name: 'Rifa', count: 100, price: 5000, tickets: {
+    7: { name: 'Ana', phone: '300 123 4567', paid: true },
+    8: { name: 'Luis', phone: '+1 (415) 555-0100', paid: false },
+    9: { name: 'Sin', phone: '', paid: false },
+  } };
+  const paid = new URL(whatsappLink(raffle, 7));
+  assert.equal(paid.origin + paid.pathname, 'https://wa.me/573001234567'); // Colombian mobile gets its country code
+  assert.match(paid.searchParams.get('text'), /Hola Ana, tu número 07 .* ya está pagado/);
+  const pending = new URL(whatsappLink(raffle, 8));
+  assert.equal(pending.pathname, '/14155550100');
+  assert.match(pending.searchParams.get('text'), /Hola Luis, te recuerdo el pago del número 08 .*5\.000/);
+  assert.equal(whatsappLink(raffle, 9), null);
 });

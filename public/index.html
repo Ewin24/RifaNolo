@@ -206,8 +206,9 @@
           <div class="board-main">
             <p class="hint">Toca un número para registrar al participante, marcar el pago, ver su recibo o liberarlo.</p>
             <p class="hint legend">
-              <span class="dot dot--paid"></span> Pagado
-              <span class="dot dot--pending"></span> Pendiente de pago
+              <span class="legend__item"><span class="dot"></span> Libre</span>
+              <span class="legend__item"><span class="dot dot--paid"></span> Pagado</span>
+              <span class="legend__item"><span class="dot dot--pending"></span> Pendiente de pago</span>
             </p>
             <div id="pager" class="row" hidden>
               <button type="button" id="page-prev" class="ghost">Anterior</button>
@@ -243,6 +244,19 @@
           al primer participante.</p>
         <div id="ticket-table" class="table-scroll">
           <p class="hint table-hint">Toca un participante para editar sus datos, marcar el pago, ver el recibo o liberar el número.</p>
+          <div class="table-tools">
+            <label class="sr-only" for="ticket-search">Buscar participante</label>
+            <input id="ticket-search" type="search" placeholder="Buscar por nombre, teléfono o número" autocomplete="off" enterkeyhint="search">
+            <fieldset class="chips">
+              <legend class="sr-only">Mostrar</legend>
+              <div id="ticket-status" class="chip-row">
+                <label class="chip"><input type="radio" name="ticket-status" value="all" class="sr-only" checked><span class="chip__body">Todos</span></label>
+                <label class="chip"><input type="radio" name="ticket-status" value="paid" class="sr-only"><span class="chip__body">Pagados</span></label>
+                <label class="chip"><input type="radio" name="ticket-status" value="pending" class="sr-only"><span class="chip__body">Pendientes</span></label>
+              </div>
+            </fieldset>
+          </div>
+          <p id="ticket-none" class="empty" hidden>Ningún participante coincide con la búsqueda.</p>
           <!-- Explicit roles keep the table semantics when phones lay the rows out as stacked cards. -->
           <table role="table">
             <thead role="rowgroup">
@@ -358,6 +372,7 @@
       <div class="row">
         <button type="button" id="ticket-release" class="danger">Liberar número</button>
         <span class="spacer"></span>
+        <a id="ticket-whatsapp" class="button secondary" target="_blank" rel="noopener" hidden>WhatsApp</a>
         <button type="button" id="ticket-receipt" class="secondary">Ver recibo</button>
         <button type="submit">Guardar</button>
       </div>
