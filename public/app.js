@@ -79,13 +79,20 @@ function render() {
   const fields = $('config-form').elements;
   for (const key of CONFIG_FIELDS) fields[key].value = raffle[key];
 
-  $('stats').textContent = [
-    `Vendidos: ${totals.sold} de ${raffle.count}`,
-    `Pagados: ${totals.paid}`,
-    `Pendientes: ${totals.pending}`,
-    `Recaudado: ${formatMoney(totals.collected)}`,
-    `Por cobrar: ${formatMoney(totals.receivable)}`,
-  ].join(' · ');
+  $('stats').replaceChildren(...[
+    ['Vendidos', `${totals.sold} de ${raffle.count}`],
+    ['Pagados', totals.paid],
+    ['Pendientes', totals.pending],
+    ['Recaudado', formatMoney(totals.collected)],
+    ['Por cobrar', formatMoney(totals.receivable)],
+  ].map(([label, value]) => {
+    const stat = document.createElement('div');
+    stat.className = 'stat';
+    stat.append(document.createElement('dt'), document.createElement('dd'));
+    stat.firstChild.textContent = label;
+    stat.lastChild.textContent = value;
+    return stat;
+  }));
 
   const range = pageRange(raffle.count, page);
   page = range.page;
@@ -123,12 +130,16 @@ function render() {
     const row = document.createElement('tr');
     const button = document.createElement('button');
     button.type = 'button';
+    button.className = 'secondary';
     button.dataset.number = number;
     button.textContent = padNumber(number, raffle.count);
+    const badge = document.createElement('span');
+    badge.className = ticket.paid ? 'badge badge--paid' : 'badge badge--pending';
+    badge.textContent = ticket.paid ? 'Pagado' : 'Pendiente';
     row.insertCell().append(button);
     row.insertCell().textContent = ticket.name;
     row.insertCell().textContent = ticket.phone;
-    row.insertCell().textContent = statusLabel(ticket);
+    row.insertCell().append(badge);
     row.insertCell().textContent = ticket.date;
     return row;
   }));

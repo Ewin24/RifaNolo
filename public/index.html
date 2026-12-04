@@ -6,7 +6,9 @@
   <title>RifaNolo</title>
   <meta name="description" content="Administra tus rifas: registra participantes, genera recibos y exporta el tablero.">
   <meta name="theme-color" content="#0f766e">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
   <script src="vendor/xlsx.mini.min.js" defer></script>
@@ -14,13 +16,13 @@
 </head>
 <body>
   <header class="top">
-    <h1>RifaNolo</h1>
+    <h1 class="brand"><img src="icon.svg" alt="" width="32" height="32">RifaNolo</h1>
     <div class="row">
       <label class="sr-only" for="raffle-select">Rifa activa</label>
       <select id="raffle-select"></select>
       <button type="button" id="new-raffle">Nueva rifa</button>
       <button type="button" id="delete-raffle" class="danger">Eliminar rifa</button>
-      <button type="button" id="theme-toggle"></button>
+      <button type="button" id="theme-toggle" class="secondary"></button>
     </div>
   </header>
 
@@ -93,7 +95,7 @@
 
     <section class="card" aria-labelledby="board-title">
       <h2 id="board-title">Tablero</h2>
-      <p id="stats" class="stats"></p>
+      <dl id="stats" class="stats"></dl>
       <p class="hint">Toca un número para registrar al participante, marcar el pago, ver su recibo o liberarlo.</p>
       <p class="hint legend">
         <span class="dot dot--paid"></span> Pagado
@@ -111,10 +113,10 @@
       </div>
       <div id="board" class="board"></div>
       <div class="row">
-        <button type="button" id="export-image">Imagen del tablero</button>
+        <button type="button" id="export-image" class="secondary">Imagen del tablero</button>
         <button type="button" id="export-promo">Imagen para promocionar</button>
-        <button type="button" id="export-excel">Exportar lista a Excel</button>
-        <button type="button" id="import-excel">Cargar lista desde Excel</button>
+        <button type="button" id="export-excel" class="secondary">Exportar lista a Excel</button>
+        <button type="button" id="import-excel" class="secondary">Cargar lista desde Excel</button>
         <input type="file" id="import-excel-file" accept=".xlsx" hidden>
       </div>
       <p class="hint">Para cargar desde Excel usa las columnas <strong>Numero</strong> y <strong>Participante</strong>.
@@ -142,8 +144,8 @@
       <p class="hint">Los datos se guardan solo en este navegador. Exporta un respaldo para llevar todas tus rifas
         a otro equipo y cárgalo allí.</p>
       <div class="row">
-        <button type="button" id="export-backup">Exportar respaldo</button>
-        <button type="button" id="import-backup">Cargar respaldo</button>
+        <button type="button" id="export-backup" class="secondary">Exportar respaldo</button>
+        <button type="button" id="import-backup" class="secondary">Cargar respaldo</button>
         <input type="file" id="import-backup-file" accept=".json,application/json" hidden>
       </div>
     </section>
@@ -163,7 +165,7 @@
       </label>
       <div class="row">
         <button type="submit">Guardar</button>
-        <button type="button" id="ticket-receipt">Ver recibo</button>
+        <button type="button" id="ticket-receipt" class="secondary">Ver recibo</button>
         <button type="button" id="ticket-release" class="danger">Liberar número</button>
         <button type="button" class="ghost" data-close>Cerrar</button>
       </div>
@@ -178,7 +180,7 @@
     <canvas id="image-canvas" class="preview"></canvas>
     <div class="row">
       <button type="button" id="image-download">Descargar</button>
-      <button type="button" id="image-share" hidden>Compartir</button>
+      <button type="button" id="image-share" class="secondary" hidden>Compartir</button>
       <button type="button" class="ghost" data-close>Cerrar</button>
     </div>
   </dialog>
