@@ -6,6 +6,9 @@ const MAX_TEXT = 120;
 const NUMBER_HEADERS = ['numero', 'número', 'number', 'nro', 'no', '#'];
 const NAME_HEADERS = ['participante', 'nombre', 'comprador', 'name'];
 const DATE_HEADERS = ['fecha', 'date'];
+const PHONE_HEADERS = ['telefono', 'teléfono', 'celular', 'phone'];
+const STATUS_HEADERS = ['estado', 'pago', 'status'];
+const PAID_VALUES = ['pagado', 'pago', 'si', 'sí', 'x', '1', 'true', 'paid'];
 
 const text = (value) => String(value ?? '').trim().slice(0, MAX_TEXT);
 
@@ -35,12 +38,21 @@ export function validateConfig(input, tickets = {}) {
   return { value: { name, prize: text(input.prize), price, count, draw: text(input.draw) } };
 }
 
+/** Sold numbers split by payment status, with the money collected and still owed. */
+export function summarize(raffle) {
+  const tickets = Object.values(raffle.tickets);
+  const paid = tickets.filter((ticket) => ticket.paid).length;
+  const pending = tickets.length - paid;
+  return { sold: tickets.length, paid, pending, collected: paid * raffle.price, receivable: pending * raffle.price };
+}
+
 /** Rows for the Excel list. The same layout is accepted back by `parseImportRows`. */
 export function buildExportRows(raffle) {
-  const rows = [['Numero', 'Participante', 'Fecha']];
+  const rows = [['Numero', 'Participante', 'Telefono', 'Estado', 'Fecha']];
   for (let number = 0; number < raffle.count; number++) {
     const ticket = raffle.tickets[number];
-    rows.push([padNumber(number, raffle.count), ticket?.name ?? '', ticket?.date ?? '']);
+    const status = ticket ? (ticket.paid ? 'Pagado' : 'Pendiente') : '';
+    rows.push([padNumber(number, raffle.count), ticket?.name ?? '', ticket?.phone ?? '', status, ticket?.date ?? '']);
   }
   return rows;
 }
@@ -55,6 +67,9 @@ export function parseImportRows(rows, count) {
   const numberColumn = column(NUMBER_HEADERS);
   const nameColumn = column(NAME_HEADERS);
   const dateColumn = column(DATE_HEADERS);
+  const phoneColumn = column(PHONE_HEADERS);
+  const statusColumn = column(STATUS_HEADERS);
+  const cell = (row, index) => (index < 0 ? '' : text(row[index]));
   if (numberColumn < 0 || nameColumn < 0) {
     throw new Error('La primera fila del archivo debe tener las columnas "Numero" y "Participante".');
   }
@@ -72,7 +87,13 @@ export function parseImportRows(rows, count) {
     } else if (tickets[number]) {
       skipped.push(`fila ${line} (número ${rawNumber} repetido)`);
     } else {
-      tickets[number] = { name, date: dateColumn < 0 ? '' : text(row[dateColumn]) };
+      tickets[number] = {
+        name,
+        phone: cell(row, phoneColumn),
+        // Without a status column every listed number is paid, as in lists made before payment tracking.
+        paid: statusColumn < 0 || PAID_VALUES.includes(cell(row, statusColumn).toLowerCase()),
+        date: cell(row, dateColumn),
+      };
     }
   });
   return { tickets, skipped };
@@ -85,7 +106,12 @@ function normalizeRaffle(raw) {
     const number = Number(key);
     const name = typeof ticket?.name === 'string' ? text(ticket.name) : '';
     if (key.trim() !== '' && Number.isInteger(number) && number >= 0 && number < count && name) {
-      tickets[number] = { name, date: typeof ticket.date === 'string' ? text(ticket.date) : '' };
+      tickets[number] = {
+        name,
+        phone: typeof ticket.phone === 'string' ? text(ticket.phone) : '',
+        paid: ticket.paid !== false, // tickets saved before payment tracking count as paid
+        date: typeof ticket.date === 'string' ? text(ticket.date) : '',
+      };
     }
   }
   return {

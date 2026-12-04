@@ -1,6 +1,7 @@
 :root {
   --accent: #0f766e;
   --danger: #b91c1c;
+  --pending: #d97706;
   --ink: #1f2937;
   --muted: #6b7280;
   --line: #d1d5db;
@@ -108,9 +109,18 @@ button.ghost { color: var(--ink); background: transparent; border-color: var(--l
   border-radius: 50%;
 }
 
-/* A sold number is shown as a filled dot. */
-.cell--sold { color: #fff; background: var(--accent); border-color: var(--accent); }
+/* A paid number is a filled dot; a number still owed is a thick ring. */
+.cell--paid, .dot--paid { color: #fff; background: var(--accent); border-color: var(--accent); }
+.cell--pending, .dot--pending { font-weight: 700; border: 3px solid var(--pending); }
 
+.legend { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.dot { width: 1rem; height: 1rem; border: 1px solid var(--line); border-radius: 50%; }
+.dot--pending { margin-left: 0.75rem; }
+
+.check { display: flex; gap: 0.5rem; align-items: center; font-size: 1rem; color: var(--ink); }
+input[type="checkbox"] { width: 1.4rem; min-height: 0; height: 1.4rem; accent-color: var(--accent); }
+
+.table-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 0.4rem 0.5rem; text-align: left; border-bottom: 1px solid var(--line); }
 td button { min-height: 2.25rem; padding: 0.25rem 0.75rem; }

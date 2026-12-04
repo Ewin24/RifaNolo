@@ -5,11 +5,13 @@ import {
   normalizeState,
   padNumber,
   parseImportRows,
+  summarize,
   validateConfig,
 } from './raffle.js';
 
 const STORAGE_KEY = 'rifanolo:v1';
 const ACCENT = '#0f766e';
+const PENDING = '#b45309';
 const INK = '#1f2937';
 const MUTED = '#6b7280';
 const LINE = '#d1d5db';
@@ -18,6 +20,7 @@ const FONT = 'system-ui, sans-serif';
 const money = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
 const $ = (id) => document.getElementById(id);
 const today = () => new Date().toLocaleDateString('es-CO');
+const statusLabel = (ticket) => (ticket.paid ? 'Pagado' : 'Pendiente de pago');
 
 let state = loadState();
 let openNumber = null;
@@ -67,6 +70,7 @@ function notify(message, isError = false) {
 function render() {
   const raffle = activeRaffle();
   const sold = Object.keys(raffle.tickets).map(Number).sort((a, b) => a - b);
+  const totals = summarize(raffle);
 
   $('raffle-select').replaceChildren(
     ...state.raffles.map((item) => new Option(item.name, item.id, false, item.id === raffle.id)),
@@ -75,8 +79,13 @@ function render() {
   const fields = $('config-form').elements;
   for (const key of ['name', 'prize', 'price', 'count', 'draw']) fields[key].value = raffle[key];
 
-  $('stats').textContent =
-    `Vendidos: ${sold.length} de ${raffle.count} · Recaudado: ${money.format(sold.length * raffle.price)}`;
+  $('stats').textContent = [
+    `Vendidos: ${totals.sold} de ${raffle.count}`,
+    `Pagados: ${totals.paid}`,
+    `Pendientes: ${totals.pending}`,
+    `Recaudado: ${money.format(totals.collected)}`,
+    `Por cobrar: ${money.format(totals.receivable)}`,
+  ].join(' · ');
 
   // ponytail: rebuilds every cell on each change; fine up to MAX_COUNT, patch single cells if it ever feels slow.
   const cells = [];
@@ -85,10 +94,12 @@ function render() {
     const label = padNumber(number, raffle.count);
     const cell = document.createElement('button');
     cell.type = 'button';
-    cell.className = ticket ? 'cell cell--sold' : 'cell';
+    cell.className = ticket ? `cell cell--sold ${ticket.paid ? 'cell--paid' : 'cell--pending'}` : 'cell';
     cell.dataset.number = number;
     cell.textContent = label;
-    cell.setAttribute('aria-label', ticket ? `Número ${label}, vendido a ${ticket.name}` : `Número ${label}, disponible`);
+    cell.setAttribute('aria-label', ticket
+      ? `Número ${label}, ${statusLabel(ticket).toLowerCase()}, ${ticket.name}`
+      : `Número ${label}, disponible`);
     if (ticket) cell.title = ticket.name;
     cells.push(cell);
   }
@@ -105,6 +116,8 @@ function render() {
     button.textContent = padNumber(number, raffle.count);
     row.insertCell().append(button);
     row.insertCell().textContent = ticket.name;
+    row.insertCell().textContent = ticket.phone;
+    row.insertCell().textContent = statusLabel(ticket);
     row.insertCell().textContent = ticket.date;
     return row;
   }));
@@ -116,8 +129,12 @@ function openTicket(number) {
   const raffle = activeRaffle();
   const ticket = raffle.tickets[number];
   openNumber = number;
-  $('ticket-title').textContent = `Número ${padNumber(number, raffle.count)} · ${ticket ? 'vendido' : 'disponible'}`;
-  $('ticket-form').elements.participant.value = ticket?.name ?? '';
+  const status = ticket ? statusLabel(ticket).toLowerCase() : 'disponible';
+  $('ticket-title').textContent = `Número ${padNumber(number, raffle.count)} · ${status}`;
+  const fields = $('ticket-form').elements;
+  fields.participant.value = ticket?.name ?? '';
+  fields.phone.value = ticket?.phone ?? '';
+  fields.paid.checked = ticket?.paid ?? false;
   $('ticket-receipt').hidden = !ticket;
   $('ticket-release').hidden = !ticket;
   if (!$('ticket-dialog').open) $('ticket-dialog').showModal();
@@ -131,12 +148,19 @@ function onNumberClick(event) {
 function saveTicket(event) {
   event.preventDefault();
   const raffle = activeRaffle();
-  const name = event.target.elements.participant.value.trim();
+  const fields = event.target.elements;
+  const name = fields.participant.value.trim();
   if (!name) return;
-  raffle.tickets[openNumber] = { name, date: raffle.tickets[openNumber]?.date || today() };
+  const ticket = {
+    name,
+    phone: fields.phone.value.trim(),
+    paid: fields.paid.checked,
+    date: raffle.tickets[openNumber]?.date || today(),
+  };
+  raffle.tickets[openNumber] = ticket;
   commit();
   openTicket(openNumber); // stay on the ticket so the receipt is one tap away
-  notify(`Número ${padNumber(openNumber, raffle.count)} registrado a ${name}.`);
+  notify(`Número ${padNumber(openNumber, raffle.count)} registrado a ${name} (${statusLabel(ticket).toLowerCase()}).`);
 }
 
 function releaseTicket() {
@@ -169,7 +193,9 @@ function drawReceipt(canvas, raffle, number) {
   const margin = 40;
   const rows = [
     ['Participante', ticket.name],
+    ['Teléfono', ticket.phone],
     ['Valor', money.format(raffle.price)],
+    ['Estado', statusLabel(ticket)],
     ['Premio', raffle.prize],
     ['Sorteo', raffle.draw],
     ['Fecha de compra', ticket.date],
@@ -181,20 +207,22 @@ function drawReceipt(canvas, raffle, number) {
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, width, canvas.height);
-  ctx.fillStyle = ACCENT;
+  // An unpaid number gets a different title and color so it cannot pass as proof of payment.
+  const color = ticket.paid ? ACCENT : PENDING;
+  ctx.fillStyle = color;
   ctx.fillRect(0, 0, width, 110);
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fff';
   ctx.font = `bold 30px ${FONT}`;
-  ctx.fillText('RECIBO DE COMPRA', width / 2, 50);
+  ctx.fillText(ticket.paid ? 'RECIBO DE COMPRA' : 'NÚMERO APARTADO', width / 2, 50);
   ctx.font = `20px ${FONT}`;
   ctx.fillText(raffle.name, width / 2, 85, width - margin * 2);
 
   ctx.fillStyle = MUTED;
   ctx.font = `18px ${FONT}`;
   ctx.fillText('Número', width / 2, 160);
-  ctx.fillStyle = ACCENT;
+  ctx.fillStyle = color;
   ctx.font = `bold 120px ${FONT}`;
   ctx.fillText(label, width / 2, 280, width - margin * 2);
 
@@ -221,10 +249,11 @@ function drawBoard(raffle) {
   const [columns, cell] = raffle.count <= 100 ? [10, 64] : raffle.count <= 1000 ? [20, 52] : [100, 36];
   const margin = 24;
   const head = 130;
-  const sold = Object.keys(raffle.tickets).length;
+  const legend = 44;
+  const { sold, paid, pending } = summarize(raffle);
   const canvas = document.createElement('canvas');
   canvas.width = columns * cell + margin * 2;
-  canvas.height = head + Math.ceil(raffle.count / columns) * cell + margin;
+  canvas.height = head + Math.ceil(raffle.count / columns) * cell + legend + margin;
   const textWidth = canvas.width - margin * 2;
 
   const ctx = canvas.getContext('2d');
@@ -242,22 +271,37 @@ function drawBoard(raffle) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `bold ${Math.round(cell * 0.3)}px ${FONT}`;
-  ctx.strokeStyle = LINE;
-  for (let number = 0; number < raffle.count; number++) {
-    const x = margin + (number % columns) * cell + cell / 2;
-    const y = head + Math.floor(number / columns) * cell + cell / 2;
-    const isSold = Boolean(raffle.tickets[number]);
+  // Paid: filled dot. Pending: thick ring. Free: thin outline.
+  const drawDot = (x, y, radius, ticket) => {
     ctx.beginPath();
-    ctx.arc(x, y, cell / 2 - 4, 0, Math.PI * 2);
-    if (isSold) {
+    ctx.arc(x, y, ticket && !ticket.paid ? radius - 2 : radius, 0, Math.PI * 2);
+    if (ticket?.paid) {
       ctx.fillStyle = ACCENT;
       ctx.fill();
     } else {
+      ctx.strokeStyle = ticket ? PENDING : LINE;
+      ctx.lineWidth = ticket ? 4 : 1;
       ctx.stroke();
     }
-    ctx.fillStyle = isSold ? '#fff' : INK;
+  };
+  for (let number = 0; number < raffle.count; number++) {
+    const x = margin + (number % columns) * cell + cell / 2;
+    const y = head + Math.floor(number / columns) * cell + cell / 2;
+    const ticket = raffle.tickets[number];
+    drawDot(x, y, cell / 2 - 4, ticket);
+    ctx.fillStyle = ticket?.paid ? '#fff' : INK;
     ctx.fillText(padNumber(number, raffle.count), x, y);
   }
+
+  const legendY = canvas.height - margin - legend / 2 + 8;
+  ctx.textAlign = 'left';
+  ctx.font = `16px ${FONT}`;
+  ctx.fillStyle = INK;
+  drawDot(margin + 12, legendY, 10, { paid: true });
+  ctx.fillStyle = INK;
+  ctx.fillText(`Pagado (${paid})`, margin + 30, legendY);
+  drawDot(margin + 172, legendY, 10, { paid: false });
+  ctx.fillText(`Pendiente de pago (${pending})`, margin + 190, legendY);
   return canvas;
 }
 
@@ -326,7 +370,7 @@ async function importExcel(file) {
 
   for (const key of numbers) {
     const ticket = result.tickets[key];
-    raffle.tickets[key] = { name: ticket.name, date: ticket.date || raffle.tickets[key]?.date || today() };
+    raffle.tickets[key] = { ...ticket, date: ticket.date || raffle.tickets[key]?.date || today() };
   }
   commit();
   const omitted = result.skipped.length ? ` Se omitieron: ${result.skipped.join(', ')}.` : '';

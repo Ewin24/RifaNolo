@@ -48,7 +48,11 @@
     <section class="card" aria-labelledby="board-title">
       <h2 id="board-title">Tablero</h2>
       <p id="stats" class="stats"></p>
-      <p class="hint">Toca un número para registrar al participante, ver su recibo o liberarlo.</p>
+      <p class="hint">Toca un número para registrar al participante, marcar el pago, ver su recibo o liberarlo.</p>
+      <p class="hint legend">
+        <span class="dot dot--paid"></span> Pagado
+        <span class="dot dot--pending"></span> Pendiente de pago
+      </p>
       <div id="board" class="board"></div>
       <div class="row">
         <button type="button" id="export-image">Descargar imagen del tablero</button>
@@ -56,18 +60,24 @@
         <button type="button" id="import-excel">Cargar lista desde Excel</button>
         <input type="file" id="import-excel-file" accept=".xlsx" hidden>
       </div>
-      <p class="hint">Para cargar desde Excel usa las columnas <strong>Numero</strong> y <strong>Participante</strong>
-        (<strong>Fecha</strong> es opcional). La lista exportada sirve como plantilla.</p>
+      <p class="hint">Para cargar desde Excel usa las columnas <strong>Numero</strong> y <strong>Participante</strong>.
+        Son opcionales <strong>Telefono</strong>, <strong>Estado</strong> (Pagado o Pendiente) y <strong>Fecha</strong>.
+        La lista exportada sirve como plantilla.</p>
     </section>
 
     <section class="card" aria-labelledby="list-title">
       <h2 id="list-title">Participantes</h2>
-      <table>
-        <thead>
-          <tr><th scope="col">Número</th><th scope="col">Participante</th><th scope="col">Fecha</th></tr>
-        </thead>
-        <tbody id="ticket-list"></tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Número</th><th scope="col">Participante</th><th scope="col">Teléfono</th>
+              <th scope="col">Estado</th><th scope="col">Fecha</th>
+            </tr>
+          </thead>
+          <tbody id="ticket-list"></tbody>
+        </table>
+      </div>
     </section>
 
     <section class="card" aria-labelledby="backup-title">
@@ -87,6 +97,12 @@
       <h2 id="ticket-title"></h2>
       <label>Participante
         <input name="participant" required maxlength="120" autocomplete="off">
+      </label>
+      <label>Teléfono (opcional)
+        <input name="phone" type="tel" maxlength="20" autocomplete="off" inputmode="tel">
+      </label>
+      <label class="check">
+        <input name="paid" type="checkbox"> Pagado
       </label>
       <div class="row">
         <button type="submit">Guardar</button>
