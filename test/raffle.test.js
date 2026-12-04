@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
+  backupReminder,
   buildExportRows,
   createRaffle,
   drawDetails,
@@ -157,4 +158,16 @@ test('exported Excel file round-trips through the vendored SheetJS build', () =>
   const rows = XLSX.utils.sheet_to_json(read.Sheets[read.SheetNames[0]], { header: 1, raw: false, defval: '' });
   assert.equal(rows.length, 101);
   assert.deepEqual(parseImportRows(rows, 100).tickets, raffle.tickets);
+});
+
+test('backupReminder speaks up only when sold numbers are missing from the last backup', () => {
+  const day = 86_400_000;
+  const now = 100 * day;
+  const empty = { raffles: [{ tickets: {} }] };
+  const sold = { raffles: [{ tickets: {} }, { tickets: { 7: { name: 'Ana' } } }] };
+  assert.equal(backupReminder(empty, { changedAt: now, backupAt: 0 }, now), null);
+  assert.match(backupReminder(sold, { changedAt: 0, backupAt: 0 }, now), /Aún no has exportado/);
+  assert.equal(backupReminder(sold, { changedAt: now - 9 * day, backupAt: now - 8 * day }, now), null); // nothing new
+  assert.equal(backupReminder(sold, { changedAt: now, backupAt: now - 6 * day }, now), null); // recent enough
+  assert.match(backupReminder(sold, { changedAt: now, backupAt: now - 7.5 * day }, now), /Hace 7 días/);
 });

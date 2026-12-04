@@ -28,6 +28,8 @@ La contracara es que los datos viven solo en ese navegador. Para pasarlos a otro
 1. En **Respaldo**, pulsa **Exportar respaldo**. Se descarga un archivo `.json` con todas tus rifas.
 2. En el otro equipo, pulsa **Cargar respaldo** y elige ese archivo.
 
+La app pide al navegador que no borre sus datos cuando falte espacio, avisa cuando hay números vendidos sin respaldo reciente y, en iPhone y iPad, advierte que Safari puede borrar los datos tras 7 días sin abrir la página si no está agregada a la pantalla de inicio.
+
 ## Cargar una lista desde Excel
 
 La primera fila debe tener los nombres de las columnas:

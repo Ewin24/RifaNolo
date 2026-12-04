@@ -192,6 +192,21 @@ export function normalizeState(data) {
 }
 
 /** Imported raffles replace the ones with the same id; all others are kept. */
+const DAY_MS = 86_400_000;
+const BACKUP_REMINDER_DAYS = 7;
+
+/**
+ * The reminder to show when sold numbers are not in a recent backup, or null.
+ * `changedAt` and `backupAt` are millisecond timestamps of the last change and the last backup; 0 means never.
+ */
+export function backupReminder(state, { changedAt, backupAt }, now) {
+  if (!state.raffles.some((raffle) => Object.keys(raffle.tickets).length > 0)) return null;
+  if (!backupAt) return 'Aún no has exportado un respaldo: tus rifas solo existen en este navegador.';
+  const days = Math.floor((now - backupAt) / DAY_MS);
+  if (changedAt <= backupAt || days < BACKUP_REMINDER_DAYS) return null;
+  return `Hace ${days} días que no exportas un respaldo y hay cambios que no están en él.`;
+}
+
 export function mergeStates(current, imported) {
   const importedIds = new Set(imported.raffles.map((raffle) => raffle.id));
   const kept = current.raffles.filter((raffle) => !importedIds.has(raffle.id));

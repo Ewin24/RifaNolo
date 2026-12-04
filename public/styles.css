@@ -216,6 +216,23 @@ progress::-moz-progress-bar { background: var(--accent); }
 .hero--compact h1 { font-size: 1.1rem; font-weight: 700; }
 .hero--compact > :not(:first-child), .hero--compact div > :not(h1) { display: none; }
 
+/* A warning the visitor should act on, such as a missing backup. */
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+  font-size: 0.9rem;
+  color: var(--pending-ink);
+  background: var(--pending-bg);
+  border: 1px solid var(--pending);
+  border-radius: 0.75rem;
+}
+
+.notice p { flex: 1 1 16rem; margin: 0; }
+
 .feature-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
