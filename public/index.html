@@ -38,9 +38,50 @@
         <label>Cantidad de números
           <input name="count" type="number" min="1" step="1" required inputmode="numeric">
         </label>
-        <label>Sorteo (fecha o lotería)
-          <input name="draw" maxlength="120" autocomplete="off">
+        <label>Juega con la lotería
+          <input name="lottery" list="lotteries" maxlength="120" autocomplete="off" placeholder="Elige o escribe">
         </label>
+        <label>Fecha del sorteo
+          <input name="drawDate" type="date">
+        </label>
+        <label>Gana con
+          <input name="playsWith" list="winning-rules" maxlength="120" autocomplete="off" placeholder="Elige o escribe">
+        </label>
+        <datalist id="lotteries">
+          <option value="Lotería de Bogotá"></option>
+          <option value="Lotería de Boyacá"></option>
+          <option value="Lotería del Cauca"></option>
+          <option value="Lotería de la Cruz Roja"></option>
+          <option value="Lotería de Cundinamarca"></option>
+          <option value="Lotería del Huila"></option>
+          <option value="Lotería de Manizales"></option>
+          <option value="Lotería de Medellín"></option>
+          <option value="Lotería del Meta"></option>
+          <option value="Lotería del Quindío"></option>
+          <option value="Lotería de Risaralda"></option>
+          <option value="Lotería de Santander"></option>
+          <option value="Lotería del Tolima"></option>
+          <option value="Lotería del Valle"></option>
+          <option value="Extra de Colombia"></option>
+          <option value="Baloto"></option>
+          <option value="Chontico Día"></option>
+          <option value="Chontico Noche"></option>
+          <option value="Paisita Día"></option>
+          <option value="Paisita Noche"></option>
+          <option value="Sinuano Día"></option>
+          <option value="Sinuano Noche"></option>
+          <option value="Dorado Mañana"></option>
+          <option value="Dorado Tarde"></option>
+          <option value="Astro Sol"></option>
+          <option value="Astro Luna"></option>
+        </datalist>
+        <datalist id="winning-rules">
+          <option value="2 últimas cifras del premio mayor"></option>
+          <option value="3 últimas cifras del premio mayor"></option>
+          <option value="4 cifras del premio mayor"></option>
+          <option value="2 primeras cifras del premio mayor"></option>
+          <option value="3 primeras cifras del premio mayor"></option>
+        </datalist>
         <button type="submit">Guardar datos</button>
       </form>
     </section>

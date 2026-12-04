@@ -1,6 +1,7 @@
 import {
   buildExportRows,
   createRaffle,
+  drawDetails,
   mergeStates,
   normalizeState,
   PAGE_SIZE,
@@ -18,6 +19,7 @@ const INK = '#1f2937';
 const MUTED = '#6b7280';
 const LINE = '#d1d5db';
 const FONT = 'system-ui, sans-serif';
+const CONFIG_FIELDS = ['name', 'prize', 'price', 'count', 'lottery', 'drawDate', 'playsWith'];
 
 const money = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
 const $ = (id) => document.getElementById(id);
@@ -80,7 +82,7 @@ function render() {
   );
 
   const fields = $('config-form').elements;
-  for (const key of ['name', 'prize', 'price', 'count', 'draw']) fields[key].value = raffle[key];
+  for (const key of CONFIG_FIELDS) fields[key].value = raffle[key];
 
   $('stats').textContent = [
     `Vendidos: ${totals.sold} de ${raffle.count}`,
@@ -228,7 +230,8 @@ function drawReceipt(canvas, raffle, number) {
     ['Valor', money.format(raffle.price)],
     ['Estado', statusLabel(ticket)],
     ['Premio', raffle.prize],
-    ['Sorteo', raffle.draw],
+    ['Sorteo', drawDetails(raffle).slice(0, 2).join(' · ')],
+    ['Gana con', raffle.playsWith],
     ['Fecha de compra', ticket.date],
     ['Recibo', `${raffle.id.slice(0, 8).toUpperCase()}-${label}`],
   ].filter(([, value]) => value);
@@ -279,7 +282,8 @@ function drawReceipt(canvas, raffle, number) {
 function drawBoard(raffle, { start, end, pages }) {
   const [columns, cell] = raffle.count <= 100 ? [10, 64] : [20, 52];
   const margin = 24;
-  const head = 130;
+  const draw = drawDetails(raffle).join(' · ');
+  const head = draw ? 158 : 130;
   const legend = 44;
   const { sold, paid, pending } = summarize(raffle);
   const canvas = document.createElement('canvas');
@@ -295,10 +299,10 @@ function drawBoard(raffle, { start, end, pages }) {
   ctx.fillText(raffle.name, margin, 46, textWidth);
   ctx.font = `18px ${FONT}`;
   const details = [`Valor: ${money.format(raffle.price)}`, `Vendidos: ${sold} de ${raffle.count}`];
-  if (raffle.draw) details.push(`Sorteo: ${raffle.draw}`);
   if (pages > 1) details.push(`Números ${padNumber(start, raffle.count)} a ${padNumber(end - 1, raffle.count)}`);
   if (raffle.prize) ctx.fillText(`Premio: ${raffle.prize}`, margin, 78, textWidth);
   ctx.fillText(details.join(' · '), margin, 106, textWidth);
+  if (draw) ctx.fillText(`Sorteo: ${draw}`, margin, 134, textWidth);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

@@ -23,7 +23,29 @@ export function padNumber(number, count) {
 }
 
 export function createRaffle() {
-  return { id: crypto.randomUUID(), name: 'Nueva rifa', prize: '', price: 0, count: 100, draw: '', tickets: {} };
+  return {
+    id: crypto.randomUUID(),
+    name: 'Nueva rifa',
+    prize: '',
+    price: 0,
+    count: 100,
+    lottery: '',
+    drawDate: '',
+    playsWith: '',
+    tickets: {},
+  };
+}
+
+/** A date input value (`YYYY-MM-DD`), or '' when it is anything else. */
+const isoDate = (value) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '');
+
+/** Human-readable draw lines: lottery, date in words, and which digits win. Empty parts are left out. */
+export function drawDetails(raffle) {
+  const [year, month, day] = raffle.drawDate.split('-').map(Number);
+  const date = raffle.drawDate
+    ? new Date(year, month - 1, day).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })
+    : '';
+  return [raffle.lottery, date, raffle.playsWith].filter(Boolean);
 }
 
 /** Validates the raffle settings form. Returns `{ value }` or `{ error }`. */
@@ -38,7 +60,17 @@ export function validateConfig(input, tickets = {}) {
   if (highestSold >= count) {
     return { error: `No se puede reducir la cantidad: el número ${highestSold} ya está vendido.` };
   }
-  return { value: { name, prize: text(input.prize), price, count, draw: text(input.draw) } };
+  return {
+    value: {
+      name,
+      prize: text(input.prize),
+      price,
+      count,
+      lottery: text(input.lottery),
+      drawDate: isoDate(text(input.drawDate)),
+      playsWith: text(input.playsWith),
+    },
+  };
 }
 
 /** The slice of numbers `[start, end)` shown on a board page; `page` is clamped to the valid range. */
@@ -134,7 +166,9 @@ function normalizeRaffle(raw) {
     prize: text(raw?.prize),
     price: Number.isFinite(raw?.price) && raw.price >= 0 ? raw.price : 0,
     count,
-    draw: text(raw?.draw),
+    lottery: text(raw?.lottery) || text(raw?.draw), // `draw` was the single free-text field of early versions
+    drawDate: isoDate(text(raw?.drawDate)),
+    playsWith: text(raw?.playsWith),
     tickets,
   };
 }

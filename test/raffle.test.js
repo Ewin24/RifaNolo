@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   buildExportRows,
   createRaffle,
+  drawDetails,
   mergeStates,
   normalizeState,
   padNumber,
@@ -64,11 +65,16 @@ test('parseImportRows rejects a sheet without the required columns', () => {
 });
 
 test('validateConfig rejects shrinking below a sold number', () => {
-  const input = { name: 'Rifa', prize: 'TV', price: '5000', count: '50', draw: '' };
+  const input = {
+    name: 'Rifa', prize: 'TV', price: '5000', count: '50',
+    lottery: ' Lotería de Medellín ', drawDate: '2026-12-24', playsWith: '2 últimas cifras del premio mayor',
+  };
   assert.match(validateConfig(input, { 80: { name: 'Ana', date: '' } }).error, /80/);
   assert.deepEqual(validateConfig(input, { 10: { name: 'Ana', date: '' } }).value, {
-    name: 'Rifa', prize: 'TV', price: 5000, count: 50, draw: '',
+    name: 'Rifa', prize: 'TV', price: 5000, count: 50,
+    lottery: 'Lotería de Medellín', drawDate: '2026-12-24', playsWith: '2 últimas cifras del premio mayor',
   });
+  assert.equal(validateConfig({ ...input, drawDate: 'mañana' }).value.drawDate, '');
   assert.ok(validateConfig({ ...input, count: '0' }).error);
   assert.ok(validateConfig({ ...input, count: '2.5' }).error);
   assert.equal(validateConfig({ ...input, count: '250000' }).value.count, 250000); // no upper limit
@@ -92,6 +98,21 @@ test('normalizeState rejects garbage and drops invalid tickets', () => {
     3: { name: 'Ana', phone: '', paid: true, date: 'x' },
     5: { name: 'Luis', phone: '300', paid: false, date: 'y' },
   });
+});
+
+test('drawDetails describes lottery, date and winning digits', () => {
+  assert.deepEqual(
+    drawDetails({ lottery: 'Lotería de Medellín', drawDate: '2026-12-24', playsWith: '2 últimas cifras' }),
+    ['Lotería de Medellín', '24 de diciembre de 2026', '2 últimas cifras'],
+  );
+  assert.deepEqual(drawDetails({ lottery: '', drawDate: '', playsWith: '' }), []);
+});
+
+test('normalizeState moves the old free-text draw field into the lottery', () => {
+  const [raffle] = normalizeState({ raffles: [{ id: 'a', name: 'Old', draw: '24 dic · Lotería de Medellín' }] }).raffles;
+  assert.equal(raffle.lottery, '24 dic · Lotería de Medellín');
+  assert.equal(raffle.drawDate, '');
+  assert.equal('draw' in raffle, false);
 });
 
 test('normalizeState keeps raffles larger than the old 10000 limit', () => {
