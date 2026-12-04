@@ -37,6 +37,7 @@ export function createRaffle() {
     drawDate: '',
     playsWith: '',
     contact: '',
+    winner: null, // the number drawn, once the raffle has played
     tickets: {},
   };
 }
@@ -176,6 +177,7 @@ function normalizeRaffle(raw) {
     drawDate: isoDate(text(raw?.drawDate)),
     playsWith: text(raw?.playsWith),
     contact: text(raw?.contact),
+    winner: Number.isInteger(raw?.winner) && raw.winner >= 0 && raw.winner < count ? raw.winner : null,
     tickets,
   };
 }
@@ -192,6 +194,17 @@ export function normalizeState(data) {
 }
 
 /** Imported raffles replace the ones with the same id; all others are kept. */
+/** Numbers typed as a list ("12, 15 20"), without repeats; entries that are not numbers of the raffle go to `invalid`. */
+export function parseNumberList(input, count) {
+  const numbers = new Set();
+  const invalid = [];
+  for (const entry of String(input).split(/[\s,;.]+/).filter(Boolean)) {
+    if (/^\d+$/.test(entry) && Number(entry) < count) numbers.add(Number(entry));
+    else invalid.push(entry);
+  }
+  return { numbers: [...numbers], invalid };
+}
+
 /** Lowercase and without accents, so "perez" finds "Pérez". */
 const fold = (value) => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 

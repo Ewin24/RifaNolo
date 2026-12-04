@@ -232,6 +232,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 }
 
 .notice p { flex: 1 1 16rem; margin: 0; }
+.notice--win { font-weight: 600; color: var(--paid-ink); background: var(--paid-bg); border-color: var(--accent); }
 
 .feature-grid {
   display: grid;
@@ -462,6 +463,8 @@ button.danger-solid:hover { background: #b91c1c; }
 .cell--paid, .dot--paid { color: #fff; background: var(--accent); border-color: var(--accent); }
 .cell--paid:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .cell--pending, .dot--pending { font-weight: 700; color: #451a03; background: var(--pending); border-color: var(--pending); }
+/* The drawn number wears a gold ring, whatever its state. */
+.cell--winner { box-shadow: 0 0 0 2px var(--surface), 0 0 0 5px #eab308; }
 .cell--pending:hover { background: var(--pending); border-color: #451a03; }
 
 /* ---------- Participants ---------- */
@@ -562,6 +565,8 @@ td a { color: inherit; text-underline-offset: 0.15em; }
 }
 
 .toast:popover-open { display: flex; }
+.toast__action { flex: none; min-height: 2.25rem; margin-left: auto; background: transparent; border-color: rgb(255 255 255 / 0.6); box-shadow: none; }
+.toast__action:hover { background: rgb(255 255 255 / 0.15); }
 .toast--error { background: #b91c1c; border-color: #b91c1c; }
 .toast .icon-button { flex: none; color: #fff; }
 .toast .icon-button:hover { color: #fff; background: rgb(255 255 255 / 0.15); }
@@ -602,7 +607,7 @@ td a { color: inherit; text-underline-offset: 0.15em; }
 
   /* Actions in two columns instead of four stacked rows. */
   .board-side { grid-template-columns: 1fr 1fr; }
-  .board-side .eyebrow, .board-side .hint { grid-column: 1 / -1; }
+  .board-side .eyebrow, .board-side .hint, #set-winner { grid-column: 1 / -1; }
   .board-side button { padding-inline: 0.5rem; line-height: 1.2; }
 
   /* Settings form: short number fields share a row, and Save stays in view while the sheet scrolls. */

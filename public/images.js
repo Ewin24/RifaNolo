@@ -134,6 +134,44 @@ export function drawBoard(canvas, raffle, { start, end, pages }) {
   ctx.fillText(`Pendiente de pago (${pending})`, margin + 350, legendY);
 }
 
+// ---------- Result image ----------
+
+/** A square card announcing the drawn number and, when it was sold, who holds it. */
+export function drawWinner(canvas, raffle) {
+  const size = 1080;
+  const middle = size / 2;
+  const ticket = raffle.tickets[raffle.winner];
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const background = ctx.createLinearGradient(0, 0, size, size);
+  background.addColorStop(0, ACCENT);
+  background.addColorStop(1, '#134e4a');
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const line = (content, y, font, color = '#fff') => {
+    ctx.font = `${font} ${FONT}`;
+    ctx.fillStyle = color;
+    ctx.fillText(content, middle, y, size - 120);
+  };
+  line(ticket ? '¡TENEMOS GANADOR!' : 'NÚMERO GANADOR', 130, 'bold 64px');
+  line(raffle.name, 215, '40px', '#ccfbf1');
+
+  ctx.beginPath();
+  ctx.arc(middle, 500, 190, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+  line(padNumber(raffle.winner, raffle.count), 510, 'bold 170px', ACCENT);
+
+  line(ticket ? ticket.name : 'Nadie compró este número', 790, 'bold 60px');
+  if (raffle.prize) line(`Premio: ${raffle.prize}`, 880, '38px', '#ccfbf1');
+  const draw = drawDetails(raffle).slice(0, 2).join(' · ');
+  if (draw) line(draw, 950, '32px', '#ccfbf1');
+}
+
 // ---------- Promotional image ----------
 
 /** Visual themes for the promotional image. `decor` picks the background ornament. */

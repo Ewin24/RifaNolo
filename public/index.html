@@ -186,6 +186,11 @@
           <p>Los que necesites: 100 (del 00 al 99), 1.000 o más. No hay un máximo.</p>
         </details>
         <details>
+          <summary>¿Funciona sin internet?</summary>
+          <p>Sí. Después de abrirla una vez con conexión, la página abre y guarda aunque no haya señal. Solo
+            necesitan internet los enlaces de WhatsApp.</p>
+        </details>
+        <details>
           <summary>¿Funciona en el celular?</summary>
           <p>Sí. Está pensada para usarse con el pulgar y puedes agregarla a la pantalla de inicio como una app.</p>
         </details>
@@ -198,6 +203,11 @@
         <button type="button" id="edit-raffle" class="secondary">Editar rifa</button>
       </div>
       <p id="raffle-summary" class="hint page-summary"></p>
+
+      <div id="winner-banner" class="notice notice--win" hidden>
+        <p id="winner-text"></p>
+        <button type="button" id="winner-image" class="secondary">Imagen del resultado</button>
+      </div>
 
       <section class="card" aria-labelledby="board-title">
         <h2 id="board-title">Tablero</h2>
@@ -227,6 +237,8 @@
             <h3 class="eyebrow">Compartir</h3>
             <button type="button" id="export-promo">Imagen para promocionar</button>
             <button type="button" id="export-image" class="secondary">Imagen del tablero</button>
+            <h3 class="eyebrow">Sorteo</h3>
+            <button type="button" id="set-winner" class="secondary">Registrar ganador</button>
             <h3 class="eyebrow">Excel</h3>
             <button type="button" id="export-excel" class="secondary">Exportar lista a Excel</button>
             <button type="button" id="import-excel" class="secondary">Cargar lista desde Excel</button>
@@ -369,6 +381,9 @@
       <label class="check">
         <input name="paid" type="checkbox" role="switch" class="switch"> Pagado
       </label>
+      <label id="ticket-extra-field">Más números para esta persona (opcional)
+        <input name="extra" maxlength="200" autocomplete="off" inputmode="decimal" placeholder="Ej.: 12, 15, 20">
+      </label>
       <div class="row">
         <button type="button" id="ticket-release" class="danger">Liberar número</button>
         <span class="spacer"></span>
@@ -406,8 +421,26 @@
     </form>
   </dialog>
 
+  <dialog id="winner-dialog" aria-labelledby="winner-title">
+    <form id="winner-form">
+      <div class="dialog-head">
+        <h2 id="winner-title">Número ganador</h2>
+        <button type="button" class="icon-button" data-close aria-label="Cerrar">&times;</button>
+      </div>
+      <label>Número que salió en el sorteo
+        <input name="winner" type="number" min="0" step="1" required inputmode="numeric" autofocus>
+      </label>
+      <div class="row">
+        <button type="button" id="winner-clear" class="danger">Quitar ganador</button>
+        <span class="spacer"></span>
+        <button type="submit">Guardar ganador</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" role="status" popover="manual">
     <span id="toast-text"></span>
+    <button type="button" id="toast-action" class="toast__action" hidden></button>
     <button type="button" id="toast-close" class="icon-button" aria-label="Cerrar aviso">&times;</button>
   </div>
 </body>
