@@ -1,4 +1,4 @@
-import { drawBoard, drawPromo, drawReceipt, PROMO_STYLES } from './images.js';
+import { drawBoard, drawPromo, drawReceipt, drawWinner, PROMO_STYLES } from './images.js';
 import {
   backupReminder,
   buildExportRows,
@@ -12,6 +12,7 @@ import {
   padNumber,
   pageRange,
   parseImportRows,
+  parseNumberList,
   statusLabel,
   summarize,
   validateConfig,
@@ -32,6 +33,7 @@ let state = loadState();
 let openNumber = null;
 let page = 0; // board page of the active raffle; only matters above PAGE_SIZE numbers
 let toastTimer;
+let toastAction = null; // what the toast's action button runs, such as undoing a release
 let ticketQuery = ''; // search text of the participants list
 let ticketStatus = 'all'; // its status filter: 'all', 'paid' or 'pending'
 let configAfterNavigate = false; // set when creating a raffle: its settings dialog opens once its view is shown
@@ -89,9 +91,13 @@ function hideToast() {
   if ($('toast').matches(':popover-open')) $('toast').hidePopover();
 }
 
-function notify(message, isError = false) {
+/** `action` adds a button to the message: `{ label, run }`. */
+function notify(message, isError = false, action = null) {
   const toast = $('toast');
   $('toast-text').textContent = message;
+  toastAction = action;
+  $('toast-action').hidden = !action;
+  $('toast-action').textContent = action?.label ?? '';
   toast.classList.toggle('toast--error', isError);
   toast.setAttribute('role', isError ? 'alert' : 'status'); // errors interrupt screen readers
   // A popover sits in the top layer, so the message shows above an open dialog. Re-showing raises it again.
@@ -99,7 +105,7 @@ function notify(message, isError = false) {
   hideToast();
   toast.showPopover?.();
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(hideToast, isError ? 15000 : 6000); // errors take longer to read
+  toastTimer = setTimeout(hideToast, isError ? 15000 : action ? 10000 : 6000); // errors take longer to read
 }
 
 /** The raffle named in the URL hash, if any. It is the one open in the detail view; no hash shows the list. */
@@ -148,6 +154,7 @@ function renderList() {
     );
     const draw = drawDetails(raffle).slice(0, 2).join(' · ');
     if (draw) card.append(line('raffle-card__meta', draw));
+    if (raffle.winner !== null) card.append(line('raffle-card__meta', winnerText(raffle)));
 
     const item = document.createElement('li');
     item.append(card);
@@ -166,8 +173,20 @@ function renderNotices() {
   $('ios-notice').hidden = !isIos || isInstalled() || readStamp(IOS_NOTICE_KEY) > 0;
 }
 
+/** Who won, in one sentence. Only for raffles with a drawn number. */
+function winnerText(raffle) {
+  const label = padNumber(raffle.winner, raffle.count);
+  const ticket = raffle.tickets[raffle.winner];
+  if (!ticket) return `Salió el número ${label}, que nadie compró.`;
+  return `Ganó el número ${label}: ${ticket.name}${ticket.paid ? '' : ' (pendiente de pago)'}.`;
+}
+
 function renderDetail(raffle) {
   const totals = summarize(raffle);
+  const hasWinner = raffle.winner !== null;
+  $('winner-banner').hidden = !hasWinner;
+  $('winner-text').textContent = hasWinner ? winnerText(raffle) : '';
+  $('set-winner').textContent = hasWinner ? 'Cambiar ganador' : 'Registrar ganador';
 
   $('raffle-title').textContent = raffle.name;
   $('raffle-summary').textContent =
@@ -205,6 +224,7 @@ function renderDetail(raffle) {
     const cell = document.createElement('button');
     cell.type = 'button';
     cell.className = ticket ? `cell cell--sold ${ticket.paid ? 'cell--paid' : 'cell--pending'}` : 'cell';
+    if (number === raffle.winner) cell.classList.add('cell--winner');
     cell.dataset.number = number;
     cell.textContent = label;
     cell.setAttribute('aria-label', ticket
@@ -307,6 +327,8 @@ function openTicket(number) {
   fields.participant.value = ticket?.name ?? '';
   fields.phone.value = ticket?.phone ?? '';
   fields.paid.checked = ticket?.paid ?? false;
+  fields.extra.value = '';
+  $('ticket-extra-field').hidden = Boolean(ticket); // more numbers can be added only while selling
   const chat = ticket ? whatsappLink(raffle, number) : null;
   $('ticket-whatsapp').hidden = !chat;
   $('ticket-whatsapp').href = chat ?? '';
@@ -350,10 +372,17 @@ function saveTicket(event) {
     paid: fields.paid.checked,
     date: raffle.tickets[openNumber]?.date || today(),
   };
-  raffle.tickets[openNumber] = ticket;
+  // The same person can take several numbers in one go.
+  const extra = parseNumberList(fields.extra.value, raffle.count);
+  const taken = extra.numbers.filter((number) => number !== openNumber && raffle.tickets[number]);
+  const pad = (number) => padNumber(number, raffle.count);
+  if (extra.invalid.length) return notify(`No se guardó. Estos números no existen en la rifa: ${extra.invalid.join(', ')}.`, true);
+  if (taken.length) return notify(`No se guardó. Ya están vendidos: ${taken.map(pad).join(', ')}.`, true);
+  const numbers = [...new Set([openNumber, ...extra.numbers])];
+  for (const number of numbers) raffle.tickets[number] = { ...ticket };
   commit();
   openTicket(openNumber); // stay on the ticket so the receipt is one tap away
-  notify(`Número ${padNumber(openNumber, raffle.count)} registrado a ${name} (${statusLabel(ticket).toLowerCase()}).`);
+  notify(`${numbers.length > 1 ? 'Números' : 'Número'} ${numbers.map(pad).join(', ')} ${numbers.length > 1 ? 'registrados' : 'registrado'} a ${name} (${statusLabel(ticket).toLowerCase()}).`);
 }
 
 async function releaseTicket() {
@@ -367,10 +396,19 @@ async function releaseTicket() {
     danger: true,
   });
   if (!confirmed) return;
+  const removed = raffle.tickets[number];
   delete raffle.tickets[number];
   commit();
   $('ticket-dialog').close();
-  notify(`Número ${label} liberado.`);
+  notify(`Número ${label} liberado.`, false, {
+    label: 'Deshacer',
+    run() {
+      if (raffle.tickets[number]) return notify(`El número ${label} ya se registró de nuevo; no se puede deshacer.`, true);
+      raffle.tickets[number] = removed;
+      commit();
+      notify(`Número ${label} devuelto a ${removed.name}.`);
+    },
+  });
 }
 
 // ---------- Images ----------
@@ -411,7 +449,7 @@ async function downloadImage() {
 async function shareImage() {
   const file = await shownImageFile();
   try {
-    await navigator.share({ files: [file], title: shownImage.title });
+    await navigator.share({ files: [file], title: shownImage.title, ...(shownImage.text && { text: shownImage.text }) });
   } catch (error) {
     if (error.name !== 'AbortError') notify('No se pudo compartir. Descarga la imagen y envíala manualmente.', true);
   }
@@ -422,6 +460,7 @@ function showReceipt() {
   const number = openNumber;
   showImage({
     title: raffle.tickets[number].paid ? 'Recibo de compra' : 'Número apartado',
+    text: `Número ${padNumber(number, raffle.count)} de la rifa "${raffle.name}".`, // sent along when sharing to a chat
     filename: `recibo-${fileSlug(raffle.name)}-${padNumber(number, raffle.count)}.png`,
     draw: (canvas) => drawReceipt(canvas, raffle, number),
   });
@@ -436,6 +475,41 @@ function showPromo() {
     styled: true,
     filename: `promo-${fileSlug(raffle.name)}-${style}.png`,
     draw: (canvas) => drawPromo(canvas, raffle, style),
+  });
+}
+
+// ---------- Winner ----------
+
+function openWinner() {
+  const raffle = activeRaffle();
+  const input = $('winner-form').elements.winner;
+  input.max = raffle.count - 1;
+  input.value = raffle.winner ?? '';
+  $('winner-clear').hidden = raffle.winner === null;
+  $('winner-dialog').showModal();
+}
+
+function setWinner(winner) {
+  const raffle = activeRaffle();
+  raffle.winner = winner;
+  commit();
+  $('winner-dialog').close();
+  notify(winner === null ? 'Ganador quitado.' : winnerText(raffle));
+}
+
+function saveWinner(event) {
+  event.preventDefault();
+  const winner = Number(event.target.elements.winner.value);
+  if (Number.isInteger(winner) && winner >= 0 && winner < activeRaffle().count) setWinner(winner);
+}
+
+function showWinnerImage() {
+  const raffle = activeRaffle();
+  showImage({
+    title: 'Resultado de la rifa',
+    filename: `ganador-${fileSlug(raffle.name)}.png`,
+    text: winnerText(raffle),
+    draw: (canvas) => drawWinner(canvas, raffle),
   });
 }
 
@@ -549,6 +623,7 @@ function saveConfig(event) {
   const result = validateConfig(Object.fromEntries(new FormData(event.target)), raffle.tickets);
   if (result.error) return notify(result.error, true);
   Object.assign(raffle, result.value);
+  if (raffle.winner >= raffle.count) raffle.winner = null; // the drawn number no longer exists
   commit();
   $('config-dialog').close();
   notify('Datos de la rifa guardados.');
@@ -660,6 +735,15 @@ $('image-style').replaceChildren(...PROMO_STYLES.map((style, index) => {
   return chip;
 }));
 $('toast-close').addEventListener('click', hideToast);
+$('toast-action').addEventListener('click', () => {
+  const action = toastAction;
+  hideToast();
+  action?.run();
+});
+$('set-winner').addEventListener('click', openWinner);
+$('winner-form').addEventListener('submit', saveWinner);
+$('winner-clear').addEventListener('click', () => setWinner(null));
+$('winner-image').addEventListener('click', showWinnerImage);
 $('image-style').addEventListener('change', showPromo);
 $('export-promo').addEventListener('click', showPromo);
 $('export-excel').addEventListener('click', exportExcel);
@@ -673,5 +757,8 @@ for (const button of document.querySelectorAll('[data-close]')) {
 // Sharing files (e.g. to WhatsApp) only exists on some browsers, mostly mobile.
 const probe = new File([], 'probe.png', { type: 'image/png' });
 $('image-share').hidden = !navigator.canShare?.({ files: [probe] });
+
+// Lets the app open without a connection, see sw.js.
+navigator.serviceWorker?.register('sw.js').catch(() => { /* offline use is a bonus, not a requirement */ });
 
 render();

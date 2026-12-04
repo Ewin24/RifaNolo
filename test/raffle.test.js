@@ -12,6 +12,7 @@ import {
   padNumber,
   pageRange,
   parseImportRows,
+  parseNumberList,
   summarize,
   validateConfig,
   whatsappLink,
@@ -201,4 +202,20 @@ test('whatsappLink writes a message that matches the payment status', () => {
   assert.equal(pending.pathname, '/14155550100');
   assert.match(pending.searchParams.get('text'), /Hola Luis, te recuerdo el pago del número 08 .*5\.000/);
   assert.equal(whatsappLink(raffle, 9), null);
+});
+
+test('parseNumberList reads extra numbers and reports the ones outside the raffle', () => {
+  assert.deepEqual(parseNumberList(' 12, 15 20;07 12', 100), { numbers: [12, 15, 20, 7], invalid: [] });
+  assert.deepEqual(parseNumberList('5, 100, x, -1', 100), { numbers: [5], invalid: ['100', 'x', '-1'] });
+  assert.deepEqual(parseNumberList('', 100), { numbers: [], invalid: [] });
+});
+
+test('normalizeState keeps a valid winner and drops one outside the raffle', () => {
+  const state = normalizeState({ raffles: [
+    { id: 'a', count: 100, winner: 23 },
+    { id: 'b', count: 10, winner: 50 },
+    { id: 'c', count: 10 },
+  ] });
+  assert.deepEqual(state.raffles.map((raffle) => raffle.winner), [23, null, null]);
+  assert.equal(createRaffle().winner, null);
 });
