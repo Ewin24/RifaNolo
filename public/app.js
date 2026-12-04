@@ -4,6 +4,7 @@ import {
   buildExportRows,
   createRaffle,
   drawDetails,
+  filterTickets,
   formatMoney,
   mergeStates,
   normalizeState,
@@ -14,6 +15,7 @@ import {
   statusLabel,
   summarize,
   validateConfig,
+  whatsappLink,
 } from './raffle.js';
 
 const STORAGE_KEY = 'rifanolo:v1';
@@ -30,6 +32,8 @@ let state = loadState();
 let openNumber = null;
 let page = 0; // board page of the active raffle; only matters above PAGE_SIZE numbers
 let toastTimer;
+let ticketQuery = ''; // search text of the participants list
+let ticketStatus = 'all'; // its status filter: 'all', 'paid' or 'pending'
 let configAfterNavigate = false; // set when creating a raffle: its settings dialog opens once its view is shown
 
 // ---------- State ----------
@@ -163,7 +167,6 @@ function renderNotices() {
 }
 
 function renderDetail(raffle) {
-  const sold = Object.keys(raffle.tickets).map(Number).sort((a, b) => a - b);
   const totals = summarize(raffle);
 
   $('raffle-title').textContent = raffle.name;
@@ -216,9 +219,17 @@ function renderDetail(raffle) {
   board.style.setProperty('--cell', `${Math.max(2.75, String(raffle.count - 1).length * 0.65 + 1)}rem`);
   board.replaceChildren(...cells);
 
-  $('ticket-empty').hidden = sold.length > 0;
-  $('ticket-table').hidden = sold.length === 0;
-  $('ticket-list').replaceChildren(...sold.map((number) => {
+  renderTickets(raffle);
+}
+
+/** The participants list, narrowed by the search box and the status filter. */
+function renderTickets(raffle) {
+  const hasTickets = Object.keys(raffle.tickets).length > 0;
+  const shown = filterTickets(raffle, ticketQuery, ticketStatus);
+  $('ticket-empty').hidden = hasTickets;
+  $('ticket-table').hidden = !hasTickets;
+  $('ticket-none').hidden = shown.length > 0;
+  $('ticket-list').replaceChildren(...shown.map((number) => {
     const ticket = raffle.tickets[number];
     const row = document.createElement('tr');
     const button = document.createElement('button');
@@ -296,6 +307,9 @@ function openTicket(number) {
   fields.participant.value = ticket?.name ?? '';
   fields.phone.value = ticket?.phone ?? '';
   fields.paid.checked = ticket?.paid ?? false;
+  const chat = ticket ? whatsappLink(raffle, number) : null;
+  $('ticket-whatsapp').hidden = !chat;
+  $('ticket-whatsapp').href = chat ?? '';
   $('ticket-receipt').hidden = !ticket;
   $('ticket-release').hidden = !ticket;
   if (!$('ticket-dialog').open) $('ticket-dialog').showModal();
@@ -569,6 +583,10 @@ async function deleteRaffle() {
 /** Runs when the URL hash changes: a card was opened, or the user went back to the list. */
 function onNavigate() {
   page = 0;
+  ticketQuery = '';
+  ticketStatus = 'all';
+  $('ticket-search').value = '';
+  $('ticket-status').querySelector('[value="all"]').checked = true;
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   render();
   scrollTo(0, 0);
@@ -615,6 +633,14 @@ $('ticket-list').addEventListener('click', onNumberClick);
 $('ticket-form').addEventListener('submit', saveTicket);
 $('ticket-receipt').addEventListener('click', showReceipt);
 $('ticket-release').addEventListener('click', releaseTicket);
+$('ticket-search').addEventListener('input', (event) => {
+  ticketQuery = event.target.value;
+  renderTickets(activeRaffle());
+});
+$('ticket-status').addEventListener('change', (event) => {
+  ticketStatus = event.target.value;
+  renderTickets(activeRaffle());
+});
 $('image-download').addEventListener('click', downloadImage);
 $('image-share').addEventListener('click', shareImage);
 $('export-image').addEventListener('click', showBoardImage);

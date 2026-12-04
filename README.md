@@ -12,7 +12,8 @@ Llevar la rifa en un cuaderno y un chat de WhatsApp se volvió un desorden rápi
 
 - **Datos de la rifa:** nombre, premio, valor por número y cantidad de números, sin máximo.
 - **Sorteo:** con qué lotería juega, la fecha y con qué cifras se gana.
-- **Tablero:** tocas un número y registras al participante, su teléfono y si ya pagó. Un número pagado se ve como un punto relleno; uno pendiente, como un aro.
+- **Tablero:** tocas un número y registras al participante, su teléfono y si ya pagó. Los números ocupados se ven rellenos (verde si están pagados, ámbar si están pendientes) y los libres, vacíos.
+- **Participantes:** lista con búsqueda por nombre, teléfono o número y filtro por pagados o pendientes. Desde cada uno se edita, y si tiene teléfono se abre WhatsApp con el mensaje de cobro o de confirmación ya escrito.
 - **Recibo por número:** una imagen para descargar o compartir. Si el número no está pagado, sale como "Número apartado".
 - **Imagen del tablero:** para mostrar qué números siguen libres.
 - **Imagen para promocionar:** cuatro estilos (Fiesta, Elegante, Minimalista y Neón) con el premio, el valor, el sorteo y un contacto.

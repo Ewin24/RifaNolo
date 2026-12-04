@@ -3,6 +3,8 @@ import { drawDetails, formatMoney, padNumber, statusLabel, summarize } from './r
 
 const ACCENT = '#0f766e';
 const PENDING = '#b45309';
+const PENDING_FILL = '#f59e0b';
+const FREE_LINE = '#9ca3af';
 const INK = '#1f2937';
 const MUTED = '#6b7280';
 const LINE = '#d1d5db';
@@ -95,16 +97,16 @@ export function drawBoard(canvas, raffle, { start, end, pages }) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `bold ${Math.round(cell * 0.3)}px ${FONT}`;
-  // Paid: filled dot. Pending: thick ring. Free: thin outline.
+  // Taken numbers are filled, teal when paid and amber while owed; free numbers are an empty outline.
   const drawDot = (x, y, radius, ticket) => {
     ctx.beginPath();
-    ctx.arc(x, y, ticket && !ticket.paid ? radius - 2 : radius, 0, Math.PI * 2);
-    if (ticket?.paid) {
-      ctx.fillStyle = ACCENT;
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    if (ticket) {
+      ctx.fillStyle = ticket.paid ? ACCENT : PENDING_FILL;
       ctx.fill();
     } else {
-      ctx.strokeStyle = ticket ? PENDING : LINE;
-      ctx.lineWidth = ticket ? 4 : 1;
+      ctx.strokeStyle = FREE_LINE;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
     }
   };
@@ -121,11 +123,15 @@ export function drawBoard(canvas, raffle, { start, end, pages }) {
   const legendY = canvas.height - margin - legend / 2 + 8;
   ctx.textAlign = 'left';
   ctx.font = `16px ${FONT}`;
-  drawDot(margin + 12, legendY, 10, { paid: true });
+  drawDot(margin + 12, legendY, 10);
   ctx.fillStyle = INK;
-  ctx.fillText(`Pagado (${paid})`, margin + 30, legendY);
-  drawDot(margin + 172, legendY, 10, { paid: false });
-  ctx.fillText(`Pendiente de pago (${pending})`, margin + 190, legendY);
+  ctx.fillText(`Libre (${raffle.count - sold})`, margin + 30, legendY);
+  drawDot(margin + 172, legendY, 10, { paid: true });
+  ctx.fillStyle = INK;
+  ctx.fillText(`Pagado (${paid})`, margin + 190, legendY);
+  drawDot(margin + 332, legendY, 10, { paid: false });
+  ctx.fillStyle = INK;
+  ctx.fillText(`Pendiente de pago (${pending})`, margin + 350, legendY);
 }
 
 // ---------- Promotional image ----------
