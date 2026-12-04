@@ -1,26 +1,29 @@
+import { drawBoard, drawPromo, drawReceipt, PROMO_STYLES } from './images.js';
 import {
   buildExportRows,
   createRaffle,
+  formatMoney,
   mergeStates,
   normalizeState,
+  PAGE_SIZE,
   padNumber,
+  pageRange,
   parseImportRows,
+  statusLabel,
+  summarize,
   validateConfig,
 } from './raffle.js';
 
 const STORAGE_KEY = 'rifanolo:v1';
-const ACCENT = '#0f766e';
-const INK = '#1f2937';
-const MUTED = '#6b7280';
-const LINE = '#d1d5db';
-const FONT = 'system-ui, sans-serif';
+const THEME_KEY = 'rifanolo:theme'; // also read by theme.js
+const CONFIG_FIELDS = ['name', 'prize', 'price', 'count', 'lottery', 'drawDate', 'playsWith', 'contact'];
 
-const money = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
 const $ = (id) => document.getElementById(id);
 const today = () => new Date().toLocaleDateString('es-CO');
 
 let state = loadState();
 let openNumber = null;
+let page = 0; // board page of the active raffle; only matters above PAGE_SIZE numbers
 let toastTimer;
 
 // ---------- State ----------
@@ -67,33 +70,52 @@ function notify(message, isError = false) {
 function render() {
   const raffle = activeRaffle();
   const sold = Object.keys(raffle.tickets).map(Number).sort((a, b) => a - b);
+  const totals = summarize(raffle);
 
   $('raffle-select').replaceChildren(
     ...state.raffles.map((item) => new Option(item.name, item.id, false, item.id === raffle.id)),
   );
 
   const fields = $('config-form').elements;
-  for (const key of ['name', 'prize', 'price', 'count', 'draw']) fields[key].value = raffle[key];
+  for (const key of CONFIG_FIELDS) fields[key].value = raffle[key];
 
-  $('stats').textContent =
-    `Vendidos: ${sold.length} de ${raffle.count} · Recaudado: ${money.format(sold.length * raffle.price)}`;
+  $('stats').textContent = [
+    `Vendidos: ${totals.sold} de ${raffle.count}`,
+    `Pagados: ${totals.paid}`,
+    `Pendientes: ${totals.pending}`,
+    `Recaudado: ${formatMoney(totals.collected)}`,
+    `Por cobrar: ${formatMoney(totals.receivable)}`,
+  ].join(' · ');
 
-  // ponytail: rebuilds every cell on each change; fine up to MAX_COUNT, patch single cells if it ever feels slow.
+  const range = pageRange(raffle.count, page);
+  page = range.page;
+  $('pager').hidden = range.pages === 1;
+  $('page-label').textContent =
+    `${padNumber(range.start, raffle.count)} a ${padNumber(range.end - 1, raffle.count)} · página ${range.page + 1} de ${range.pages}`;
+  $('page-prev').disabled = range.page === 0;
+  $('page-next').disabled = range.page === range.pages - 1;
+  $('goto-number').max = raffle.count - 1;
+
+  // ponytail: rebuilds the visible page (at most PAGE_SIZE cells) on each change; patch single cells if it feels slow.
   const cells = [];
-  for (let number = 0; number < raffle.count; number++) {
+  for (let number = range.start; number < range.end; number++) {
     const ticket = raffle.tickets[number];
     const label = padNumber(number, raffle.count);
     const cell = document.createElement('button');
     cell.type = 'button';
-    cell.className = ticket ? 'cell cell--sold' : 'cell';
+    cell.className = ticket ? `cell cell--sold ${ticket.paid ? 'cell--paid' : 'cell--pending'}` : 'cell';
     cell.dataset.number = number;
     cell.textContent = label;
-    cell.setAttribute('aria-label', ticket ? `Número ${label}, vendido a ${ticket.name}` : `Número ${label}, disponible`);
+    cell.setAttribute('aria-label', ticket
+      ? `Número ${label}, ${statusLabel(ticket).toLowerCase()}, ${ticket.name}`
+      : `Número ${label}, disponible`);
     if (ticket) cell.title = ticket.name;
     cells.push(cell);
   }
   const board = $('board');
   board.classList.toggle('board--ten', raffle.count <= 100);
+  // Long numbers need wider cells.
+  board.style.setProperty('--cell', `${Math.max(2.75, String(raffle.count - 1).length * 0.65 + 1)}rem`);
   board.replaceChildren(...cells);
 
   $('ticket-list').replaceChildren(...sold.map((number) => {
@@ -105,9 +127,27 @@ function render() {
     button.textContent = padNumber(number, raffle.count);
     row.insertCell().append(button);
     row.insertCell().textContent = ticket.name;
+    row.insertCell().textContent = ticket.phone;
+    row.insertCell().textContent = statusLabel(ticket);
     row.insertCell().textContent = ticket.date;
     return row;
   }));
+}
+
+// ---------- Theme ----------
+
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => (document.documentElement.dataset.theme ?? (darkQuery.matches ? 'dark' : 'light')) === 'dark';
+
+function renderThemeToggle() {
+  $('theme-toggle').textContent = isDark() ? 'Modo claro' : 'Modo oscuro';
+}
+
+function toggleTheme() {
+  const theme = isDark() ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem(THEME_KEY, theme); } catch { /* the choice lasts until the page is closed */ }
+  renderThemeToggle();
 }
 
 // ---------- Tickets ----------
@@ -116,8 +156,12 @@ function openTicket(number) {
   const raffle = activeRaffle();
   const ticket = raffle.tickets[number];
   openNumber = number;
-  $('ticket-title').textContent = `Número ${padNumber(number, raffle.count)} · ${ticket ? 'vendido' : 'disponible'}`;
-  $('ticket-form').elements.participant.value = ticket?.name ?? '';
+  const status = ticket ? statusLabel(ticket).toLowerCase() : 'disponible';
+  $('ticket-title').textContent = `Número ${padNumber(number, raffle.count)} · ${status}`;
+  const fields = $('ticket-form').elements;
+  fields.participant.value = ticket?.name ?? '';
+  fields.phone.value = ticket?.phone ?? '';
+  fields.paid.checked = ticket?.paid ?? false;
   $('ticket-receipt').hidden = !ticket;
   $('ticket-release').hidden = !ticket;
   if (!$('ticket-dialog').open) $('ticket-dialog').showModal();
@@ -128,15 +172,39 @@ function onNumberClick(event) {
   if (target) openTicket(Number(target.dataset.number));
 }
 
+function changePage(step) {
+  page += step;
+  render();
+}
+
+function goToNumber(event) {
+  event.preventDefault();
+  const raffle = activeRaffle();
+  const number = Number($('goto-number').value);
+  if (!Number.isInteger(number) || number < 0 || number >= raffle.count) {
+    return notify(`El número debe estar entre 0 y ${raffle.count - 1}.`, true);
+  }
+  page = Math.floor(number / PAGE_SIZE);
+  render();
+  openTicket(number);
+}
+
 function saveTicket(event) {
   event.preventDefault();
   const raffle = activeRaffle();
-  const name = event.target.elements.participant.value.trim();
+  const fields = event.target.elements;
+  const name = fields.participant.value.trim();
   if (!name) return;
-  raffle.tickets[openNumber] = { name, date: raffle.tickets[openNumber]?.date || today() };
+  const ticket = {
+    name,
+    phone: fields.phone.value.trim(),
+    paid: fields.paid.checked,
+    date: raffle.tickets[openNumber]?.date || today(),
+  };
+  raffle.tickets[openNumber] = ticket;
   commit();
   openTicket(openNumber); // stay on the ticket so the receipt is one tap away
-  notify(`Número ${padNumber(openNumber, raffle.count)} registrado a ${name}.`);
+  notify(`Número ${padNumber(openNumber, raffle.count)} registrado a ${name} (${statusLabel(ticket).toLowerCase()}).`);
 }
 
 function releaseTicket() {
@@ -151,6 +219,8 @@ function releaseTicket() {
 
 // ---------- Images ----------
 
+let shownImage = null; // { title, filename, draw(canvas), styled? } currently in the image dialog
+
 function download(blob, filename) {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
@@ -160,134 +230,67 @@ function download(blob, filename) {
 }
 
 const fileSlug = (name) => name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'rifa';
-const canvasBlob = (canvas) => new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 
-function drawReceipt(canvas, raffle, number) {
-  const ticket = raffle.tickets[number];
-  const label = padNumber(number, raffle.count);
-  const width = 600;
-  const margin = 40;
-  const rows = [
-    ['Participante', ticket.name],
-    ['Valor', money.format(raffle.price)],
-    ['Premio', raffle.prize],
-    ['Sorteo', raffle.draw],
-    ['Fecha de compra', ticket.date],
-    ['Recibo', `${raffle.id.slice(0, 8).toUpperCase()}-${label}`],
-  ].filter(([, value]) => value);
+/** Opens the preview dialog, from where every generated image is downloaded or shared. */
+function showImage(image) {
+  shownImage = image;
+  $('image-title').textContent = image.title;
+  $('image-style-field').hidden = !image.styled;
+  image.draw($('image-canvas'));
+  if (!$('image-dialog').open) $('image-dialog').showModal();
+}
 
-  canvas.width = width;
-  canvas.height = 340 + rows.length * 56;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, width, canvas.height);
-  ctx.fillStyle = ACCENT;
-  ctx.fillRect(0, 0, width, 110);
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#fff';
-  ctx.font = `bold 30px ${FONT}`;
-  ctx.fillText('RECIBO DE COMPRA', width / 2, 50);
-  ctx.font = `20px ${FONT}`;
-  ctx.fillText(raffle.name, width / 2, 85, width - margin * 2);
-
-  ctx.fillStyle = MUTED;
-  ctx.font = `18px ${FONT}`;
-  ctx.fillText('Número', width / 2, 160);
-  ctx.fillStyle = ACCENT;
-  ctx.font = `bold 120px ${FONT}`;
-  ctx.fillText(label, width / 2, 280, width - margin * 2);
-
-  rows.forEach(([name, value], index) => {
-    const y = 350 + index * 56;
-    ctx.strokeStyle = LINE;
-    ctx.beginPath();
-    ctx.moveTo(margin, y - 34);
-    ctx.lineTo(width - margin, y - 34);
-    ctx.stroke();
-    ctx.textAlign = 'left';
-    ctx.fillStyle = MUTED;
-    ctx.font = `18px ${FONT}`;
-    ctx.fillText(name, margin, y);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = INK;
-    ctx.font = `bold 20px ${FONT}`;
-    ctx.fillText(value, width - margin, y, 340);
+function shownImageFile() {
+  return new Promise((resolve) => {
+    $('image-canvas').toBlob((blob) => resolve(new File([blob], shownImage.filename, { type: 'image/png' })), 'image/png');
   });
 }
 
-function drawBoard(raffle) {
-  // ponytail: fixed layouts keep the largest raffle under mobile canvas size limits (~16M pixels).
-  const [columns, cell] = raffle.count <= 100 ? [10, 64] : raffle.count <= 1000 ? [20, 52] : [100, 36];
-  const margin = 24;
-  const head = 130;
-  const sold = Object.keys(raffle.tickets).length;
-  const canvas = document.createElement('canvas');
-  canvas.width = columns * cell + margin * 2;
-  canvas.height = head + Math.ceil(raffle.count / columns) * cell + margin;
-  const textWidth = canvas.width - margin * 2;
-
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = INK;
-  ctx.font = `bold 28px ${FONT}`;
-  ctx.fillText(raffle.name, margin, 46, textWidth);
-  ctx.font = `18px ${FONT}`;
-  const details = [`Valor: ${money.format(raffle.price)}`, `Vendidos: ${sold} de ${raffle.count}`];
-  if (raffle.draw) details.push(`Sorteo: ${raffle.draw}`);
-  if (raffle.prize) ctx.fillText(`Premio: ${raffle.prize}`, margin, 78, textWidth);
-  ctx.fillText(details.join(' · '), margin, 106, textWidth);
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `bold ${Math.round(cell * 0.3)}px ${FONT}`;
-  ctx.strokeStyle = LINE;
-  for (let number = 0; number < raffle.count; number++) {
-    const x = margin + (number % columns) * cell + cell / 2;
-    const y = head + Math.floor(number / columns) * cell + cell / 2;
-    const isSold = Boolean(raffle.tickets[number]);
-    ctx.beginPath();
-    ctx.arc(x, y, cell / 2 - 4, 0, Math.PI * 2);
-    if (isSold) {
-      ctx.fillStyle = ACCENT;
-      ctx.fill();
-    } else {
-      ctx.stroke();
-    }
-    ctx.fillStyle = isSold ? '#fff' : INK;
-    ctx.fillText(padNumber(number, raffle.count), x, y);
-  }
-  return canvas;
-}
-
-function showReceipt() {
-  drawReceipt($('receipt-canvas'), activeRaffle(), openNumber);
-  $('receipt-dialog').showModal();
-}
-
-function receiptFile(blob) {
-  const raffle = activeRaffle();
-  return new File([blob], `recibo-${fileSlug(raffle.name)}-${padNumber(openNumber, raffle.count)}.png`, { type: 'image/png' });
-}
-
-async function downloadReceipt() {
-  const file = receiptFile(await canvasBlob($('receipt-canvas')));
+async function downloadImage() {
+  const file = await shownImageFile();
   download(file, file.name);
 }
 
-async function shareReceipt() {
-  const file = receiptFile(await canvasBlob($('receipt-canvas')));
+async function shareImage() {
+  const file = await shownImageFile();
   try {
-    await navigator.share({ files: [file], title: 'Recibo de compra' });
+    await navigator.share({ files: [file], title: shownImage.title });
   } catch (error) {
-    if (error.name !== 'AbortError') notify('No se pudo compartir. Descarga el recibo y envíalo manualmente.', true);
+    if (error.name !== 'AbortError') notify('No se pudo compartir. Descarga la imagen y envíala manualmente.', true);
   }
 }
 
-async function exportBoardImage() {
+function showReceipt() {
   const raffle = activeRaffle();
-  download(await canvasBlob(drawBoard(raffle)), `tablero-${fileSlug(raffle.name)}.png`);
+  const number = openNumber;
+  showImage({
+    title: raffle.tickets[number].paid ? 'Recibo de compra' : 'Número apartado',
+    filename: `recibo-${fileSlug(raffle.name)}-${padNumber(number, raffle.count)}.png`,
+    draw: (canvas) => drawReceipt(canvas, raffle, number),
+  });
+}
+
+/** Also runs when the style changes, to redraw the preview. */
+function showPromo() {
+  const raffle = activeRaffle();
+  const style = $('image-style').value;
+  showImage({
+    title: 'Imagen para promocionar',
+    styled: true,
+    filename: `promo-${fileSlug(raffle.name)}-${style}.png`,
+    draw: (canvas) => drawPromo(canvas, raffle, style),
+  });
+}
+
+function showBoardImage() {
+  const raffle = activeRaffle();
+  const range = pageRange(raffle.count, page);
+  const suffix = range.pages > 1 ? `-${padNumber(range.start, raffle.count)}-${padNumber(range.end - 1, raffle.count)}` : '';
+  showImage({
+    title: 'Imagen del tablero',
+    filename: `tablero-${fileSlug(raffle.name)}${suffix}.png`,
+    draw: (canvas) => drawBoard(canvas, raffle, range),
+  });
 }
 
 // ---------- Excel ----------
@@ -326,7 +329,7 @@ async function importExcel(file) {
 
   for (const key of numbers) {
     const ticket = result.tickets[key];
-    raffle.tickets[key] = { name: ticket.name, date: ticket.date || raffle.tickets[key]?.date || today() };
+    raffle.tickets[key] = { ...ticket, date: ticket.date || raffle.tickets[key]?.date || today() };
   }
   commit();
   const omitted = result.skipped.length ? ` Se omitieron: ${result.skipped.join(', ')}.` : '';
@@ -401,8 +404,16 @@ function bindFilePicker(buttonId, inputId, handler) {
 
 $('raffle-select').addEventListener('change', (event) => {
   state.activeId = event.target.value;
+  page = 0;
   commit();
 });
+$('page-prev').addEventListener('click', () => changePage(-1));
+$('page-next').addEventListener('click', () => changePage(1));
+$('goto-form').addEventListener('submit', goToNumber);
+$('theme-toggle').addEventListener('click', toggleTheme);
+$('theme-toggle').hidden = !CSS.supports('color', 'light-dark(#000, #fff)'); // themes need this CSS function
+darkQuery.addEventListener('change', renderThemeToggle);
+renderThemeToggle();
 $('new-raffle').addEventListener('click', newRaffle);
 $('delete-raffle').addEventListener('click', deleteRaffle);
 $('config-form').addEventListener('submit', saveConfig);
@@ -411,9 +422,12 @@ $('ticket-list').addEventListener('click', onNumberClick);
 $('ticket-form').addEventListener('submit', saveTicket);
 $('ticket-receipt').addEventListener('click', showReceipt);
 $('ticket-release').addEventListener('click', releaseTicket);
-$('receipt-download').addEventListener('click', downloadReceipt);
-$('receipt-share').addEventListener('click', shareReceipt);
-$('export-image').addEventListener('click', exportBoardImage);
+$('image-download').addEventListener('click', downloadImage);
+$('image-share').addEventListener('click', shareImage);
+$('export-image').addEventListener('click', showBoardImage);
+$('image-style').replaceChildren(...PROMO_STYLES.map((style) => new Option(style.label, style.id)));
+$('image-style').addEventListener('change', showPromo);
+$('export-promo').addEventListener('click', showPromo);
 $('export-excel').addEventListener('click', exportExcel);
 $('export-backup').addEventListener('click', exportBackup);
 bindFilePicker('import-excel', 'import-excel-file', importExcel);
@@ -424,6 +438,6 @@ for (const button of document.querySelectorAll('[data-close]')) {
 
 // Sharing files (e.g. to WhatsApp) only exists on some browsers, mostly mobile.
 const probe = new File([], 'probe.png', { type: 'image/png' });
-$('receipt-share').hidden = !navigator.canShare?.({ files: [probe] });
+$('image-share').hidden = !navigator.canShare?.({ files: [probe] });
 
 render();

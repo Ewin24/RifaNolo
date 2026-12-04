@@ -4,10 +4,13 @@ import { test } from 'node:test';
 import {
   buildExportRows,
   createRaffle,
+  drawDetails,
   mergeStates,
   normalizeState,
   padNumber,
+  pageRange,
   parseImportRows,
+  summarize,
   validateConfig,
 } from '../public/raffle.js';
 
@@ -31,8 +34,30 @@ test('parseImportRows loads valid rows and reports invalid ones', () => {
     ['7', 'Duplicate', ''],
   ];
   const { tickets, skipped } = parseImportRows(rows, 100);
-  assert.deepEqual(tickets, { 7: { name: 'Ana', date: '1/12/2026' } });
+  // A sheet without a status column keeps the previous meaning: listed numbers are paid.
+  assert.deepEqual(tickets, { 7: { name: 'Ana', phone: '', paid: true, date: '1/12/2026' } });
   assert.equal(skipped.length, 3);
+});
+
+test('parseImportRows reads phone and payment status', () => {
+  const rows = [
+    ['Numero', 'Participante', 'Teléfono', 'Estado'],
+    ['1', 'Ana', '3001234567', 'Pagado'],
+    ['2', 'Luis', '', 'Pendiente'],
+    ['3', 'Eva', '', ''],
+  ];
+  assert.deepEqual(parseImportRows(rows, 100).tickets, {
+    1: { name: 'Ana', phone: '3001234567', paid: true, date: '' },
+    2: { name: 'Luis', phone: '', paid: false, date: '' },
+    3: { name: 'Eva', phone: '', paid: false, date: '' },
+  });
+});
+
+test('summarize counts paid and pending money separately', () => {
+  const raffle = { count: 100, price: 5000, tickets: {
+    1: { name: 'Ana', paid: true }, 2: { name: 'Luis', paid: false }, 3: { name: 'Eva', paid: true },
+  } };
+  assert.deepEqual(summarize(raffle), { sold: 3, paid: 2, pending: 1, collected: 10000, receivable: 5000 });
 });
 
 test('parseImportRows rejects a sheet without the required columns', () => {
@@ -40,12 +65,21 @@ test('parseImportRows rejects a sheet without the required columns', () => {
 });
 
 test('validateConfig rejects shrinking below a sold number', () => {
-  const input = { name: 'Rifa', prize: 'TV', price: '5000', count: '50', draw: '' };
+  const input = {
+    name: 'Rifa', prize: 'TV', price: '5000', count: '50',
+    lottery: ' Lotería de Medellín ', drawDate: '2026-12-24', playsWith: '2 últimas cifras del premio mayor',
+    contact: ' 300 123 4567 ',
+  };
   assert.match(validateConfig(input, { 80: { name: 'Ana', date: '' } }).error, /80/);
   assert.deepEqual(validateConfig(input, { 10: { name: 'Ana', date: '' } }).value, {
-    name: 'Rifa', prize: 'TV', price: 5000, count: 50, draw: '',
+    name: 'Rifa', prize: 'TV', price: 5000, count: 50,
+    lottery: 'Lotería de Medellín', drawDate: '2026-12-24', playsWith: '2 últimas cifras del premio mayor',
+    contact: '300 123 4567',
   });
+  assert.equal(validateConfig({ ...input, drawDate: 'mañana' }).value.drawDate, '');
   assert.ok(validateConfig({ ...input, count: '0' }).error);
+  assert.ok(validateConfig({ ...input, count: '2.5' }).error);
+  assert.equal(validateConfig({ ...input, count: '250000' }).value.count, 250000); // no upper limit
   assert.ok(validateConfig({ ...input, price: '-1' }).error);
   assert.ok(validateConfig({ ...input, name: '  ' }).error);
 });
@@ -57,10 +91,53 @@ test('normalizeState rejects garbage and drops invalid tickets', () => {
     activeId: 'missing',
     raffles: [{ id: 'a', name: 'Rifa', count: 10, price: 1000, tickets: {
       3: { name: 'Ana', date: 'x' }, 99: { name: 'Out of range' }, 4: { name: '' }, foo: { name: 'Bad key' },
+      5: { name: 'Luis', phone: '300', paid: false, date: 'y' },
     } }],
   });
   assert.equal(state.activeId, 'a');
-  assert.deepEqual(state.raffles[0].tickets, { 3: { name: 'Ana', date: 'x' } });
+  // Tickets saved before payment tracking existed count as paid.
+  assert.deepEqual(state.raffles[0].tickets, {
+    3: { name: 'Ana', phone: '', paid: true, date: 'x' },
+    5: { name: 'Luis', phone: '300', paid: false, date: 'y' },
+  });
+});
+
+test('drawDetails describes lottery, date and winning digits', () => {
+  assert.deepEqual(
+    drawDetails({ lottery: 'Lotería de Medellín', drawDate: '2026-12-24', playsWith: '2 últimas cifras' }),
+    ['Lotería de Medellín', '24 de diciembre de 2026', '2 últimas cifras'],
+  );
+  assert.deepEqual(drawDetails({ lottery: '', drawDate: '', playsWith: '' }), []);
+});
+
+test('normalizeState moves the old free-text draw field into the lottery', () => {
+  const [raffle] = normalizeState({ raffles: [{ id: 'a', name: 'Old', draw: '24 dic · Lotería de Medellín' }] }).raffles;
+  assert.equal(raffle.lottery, '24 dic · Lotería de Medellín');
+  assert.equal(raffle.drawDate, '');
+  assert.equal(raffle.contact, ''); // raffles saved before the promo contact existed
+  assert.equal('draw' in raffle, false);
+});
+
+test('normalizeState keeps raffles larger than the old 10000 limit', () => {
+  const state = normalizeState({ raffles: [{ id: 'a', name: 'Big', count: 250000, tickets: { 249999: { name: 'Ana' } } }] });
+  assert.equal(state.raffles[0].count, 250000);
+  assert.equal(state.raffles[0].tickets[249999].name, 'Ana');
+});
+
+test('pageRange splits big boards into pages and clamps the page', () => {
+  assert.deepEqual(pageRange(100, 0), { page: 0, pages: 1, start: 0, end: 100 });
+  assert.deepEqual(pageRange(1000, 5), { page: 0, pages: 1, start: 0, end: 1000 });
+  assert.deepEqual(pageRange(2500, 2), { page: 2, pages: 3, start: 2000, end: 2500 });
+  assert.deepEqual(pageRange(2500, 9), { page: 2, pages: 3, start: 2000, end: 2500 });
+  assert.deepEqual(pageRange(2500, -1), { page: 0, pages: 3, start: 0, end: 1000 });
+});
+
+test('buildExportRows lists only sold numbers on very large raffles', () => {
+  const ticket = { name: 'Ana', phone: '', paid: true, date: '' };
+  assert.equal(buildExportRows({ count: 10000, tickets: { 5: ticket } }).length, 10001);
+  assert.deepEqual(buildExportRows({ count: 250000, tickets: { 5: ticket, 249999: ticket } }).map((row) => row[0]), [
+    'Numero', '000005', '249999',
+  ]);
 });
 
 test('mergeStates replaces raffles with the same id and keeps the rest', () => {
@@ -70,7 +147,10 @@ test('mergeStates replaces raffles with the same id and keeps the rest', () => {
 });
 
 test('exported Excel file round-trips through the vendored SheetJS build', () => {
-  const raffle = { ...createRaffle(), count: 100, tickets: { 7: { name: '=Ana', date: '1/12/2026' } } };
+  const raffle = { ...createRaffle(), count: 100, tickets: {
+    7: { name: '=Ana', phone: '3001234567', paid: true, date: '1/12/2026' },
+    8: { name: 'Luis', phone: '', paid: false, date: '2/12/2026' },
+  } };
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(buildExportRows(raffle)), 'Lista');
   const read = XLSX.read(XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }));

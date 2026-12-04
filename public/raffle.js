@@ -1,13 +1,25 @@
 // Pure raffle logic: no DOM access, so it can be tested with `node --test`.
 
-export const MAX_COUNT = 10000;
+/** Boards with more numbers than this are shown, and exported as an image, one page at a time. */
+export const PAGE_SIZE = 1000;
+// ponytail: above this the Excel list holds only sold numbers (a sheet tops out near a million rows).
+const FULL_LIST_LIMIT = 10000;
 const MAX_TEXT = 120;
+
+const isCount = (value) => Number.isSafeInteger(value) && value >= 1;
 
 const NUMBER_HEADERS = ['numero', 'número', 'number', 'nro', 'no', '#'];
 const NAME_HEADERS = ['participante', 'nombre', 'comprador', 'name'];
 const DATE_HEADERS = ['fecha', 'date'];
+const PHONE_HEADERS = ['telefono', 'teléfono', 'celular', 'phone'];
+const STATUS_HEADERS = ['estado', 'pago', 'status'];
+const PAID_VALUES = ['pagado', 'pago', 'si', 'sí', 'x', '1', 'true', 'paid'];
 
 const text = (value) => String(value ?? '').trim().slice(0, MAX_TEXT);
+const money = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+
+export const formatMoney = (value) => money.format(value);
+export const statusLabel = (ticket) => (ticket.paid ? 'Pagado' : 'Pendiente de pago');
 
 /** Numbers go from 0 to count-1, padded to the width of the highest one (100 -> "00".."99"). */
 export function padNumber(number, count) {
@@ -15,7 +27,30 @@ export function padNumber(number, count) {
 }
 
 export function createRaffle() {
-  return { id: crypto.randomUUID(), name: 'Nueva rifa', prize: '', price: 0, count: 100, draw: '', tickets: {} };
+  return {
+    id: crypto.randomUUID(),
+    name: 'Nueva rifa',
+    prize: '',
+    price: 0,
+    count: 100,
+    lottery: '',
+    drawDate: '',
+    playsWith: '',
+    contact: '',
+    tickets: {},
+  };
+}
+
+/** A date input value (`YYYY-MM-DD`), or '' when it is anything else. */
+const isoDate = (value) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '');
+
+/** Human-readable draw lines: lottery, date in words, and which digits win. Empty parts are left out. */
+export function drawDetails(raffle) {
+  const [year, month, day] = raffle.drawDate.split('-').map(Number);
+  const date = raffle.drawDate
+    ? new Date(year, month - 1, day).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })
+    : '';
+  return [raffle.lottery, date, raffle.playsWith].filter(Boolean);
 }
 
 /** Validates the raffle settings form. Returns `{ value }` or `{ error }`. */
@@ -25,22 +60,51 @@ export function validateConfig(input, tickets = {}) {
   const count = Number(input.count);
   if (!name) return { error: 'El nombre de la rifa es obligatorio.' };
   if (!Number.isFinite(price) || price < 0) return { error: 'El valor debe ser un número mayor o igual a 0.' };
-  if (!Number.isInteger(count) || count < 1 || count > MAX_COUNT) {
-    return { error: `La cantidad de números debe estar entre 1 y ${MAX_COUNT}.` };
-  }
+  if (!isCount(count)) return { error: 'La cantidad de números debe ser un entero mayor o igual a 1.' };
   const highestSold = Object.keys(tickets).reduce((max, key) => Math.max(max, Number(key)), -1);
   if (highestSold >= count) {
     return { error: `No se puede reducir la cantidad: el número ${highestSold} ya está vendido.` };
   }
-  return { value: { name, prize: text(input.prize), price, count, draw: text(input.draw) } };
+  return {
+    value: {
+      name,
+      prize: text(input.prize),
+      price,
+      count,
+      lottery: text(input.lottery),
+      drawDate: isoDate(text(input.drawDate)),
+      playsWith: text(input.playsWith),
+      contact: text(input.contact),
+    },
+  };
+}
+
+/** The slice of numbers `[start, end)` shown on a board page; `page` is clamped to the valid range. */
+export function pageRange(count, page) {
+  const pages = Math.ceil(count / PAGE_SIZE);
+  const current = Math.min(Math.max(page, 0), pages - 1);
+  const start = current * PAGE_SIZE;
+  return { page: current, pages, start, end: Math.min(start + PAGE_SIZE, count) };
+}
+
+/** Sold numbers split by payment status, with the money collected and still owed. */
+export function summarize(raffle) {
+  const tickets = Object.values(raffle.tickets);
+  const paid = tickets.filter((ticket) => ticket.paid).length;
+  const pending = tickets.length - paid;
+  return { sold: tickets.length, paid, pending, collected: paid * raffle.price, receivable: pending * raffle.price };
 }
 
 /** Rows for the Excel list. The same layout is accepted back by `parseImportRows`. */
 export function buildExportRows(raffle) {
-  const rows = [['Numero', 'Participante', 'Fecha']];
-  for (let number = 0; number < raffle.count; number++) {
+  const rows = [['Numero', 'Participante', 'Telefono', 'Estado', 'Fecha']];
+  const numbers = raffle.count <= FULL_LIST_LIMIT
+    ? Array.from({ length: raffle.count }, (_, number) => number)
+    : Object.keys(raffle.tickets).map(Number).sort((a, b) => a - b);
+  for (const number of numbers) {
     const ticket = raffle.tickets[number];
-    rows.push([padNumber(number, raffle.count), ticket?.name ?? '', ticket?.date ?? '']);
+    const status = ticket ? (ticket.paid ? 'Pagado' : 'Pendiente') : '';
+    rows.push([padNumber(number, raffle.count), ticket?.name ?? '', ticket?.phone ?? '', status, ticket?.date ?? '']);
   }
   return rows;
 }
@@ -55,6 +119,9 @@ export function parseImportRows(rows, count) {
   const numberColumn = column(NUMBER_HEADERS);
   const nameColumn = column(NAME_HEADERS);
   const dateColumn = column(DATE_HEADERS);
+  const phoneColumn = column(PHONE_HEADERS);
+  const statusColumn = column(STATUS_HEADERS);
+  const cell = (row, index) => (index < 0 ? '' : text(row[index]));
   if (numberColumn < 0 || nameColumn < 0) {
     throw new Error('La primera fila del archivo debe tener las columnas "Numero" y "Participante".');
   }
@@ -72,20 +139,31 @@ export function parseImportRows(rows, count) {
     } else if (tickets[number]) {
       skipped.push(`fila ${line} (número ${rawNumber} repetido)`);
     } else {
-      tickets[number] = { name, date: dateColumn < 0 ? '' : text(row[dateColumn]) };
+      tickets[number] = {
+        name,
+        phone: cell(row, phoneColumn),
+        // Without a status column every listed number is paid, as in lists made before payment tracking.
+        paid: statusColumn < 0 || PAID_VALUES.includes(cell(row, statusColumn).toLowerCase()),
+        date: cell(row, dateColumn),
+      };
     }
   });
   return { tickets, skipped };
 }
 
 function normalizeRaffle(raw) {
-  const count = Number.isInteger(raw?.count) && raw.count >= 1 && raw.count <= MAX_COUNT ? raw.count : 100;
+  const count = isCount(raw?.count) ? raw.count : 100;
   const tickets = {};
   for (const [key, ticket] of Object.entries(raw?.tickets ?? {})) {
     const number = Number(key);
     const name = typeof ticket?.name === 'string' ? text(ticket.name) : '';
     if (key.trim() !== '' && Number.isInteger(number) && number >= 0 && number < count && name) {
-      tickets[number] = { name, date: typeof ticket.date === 'string' ? text(ticket.date) : '' };
+      tickets[number] = {
+        name,
+        phone: typeof ticket.phone === 'string' ? text(ticket.phone) : '',
+        paid: ticket.paid !== false, // tickets saved before payment tracking count as paid
+        date: typeof ticket.date === 'string' ? text(ticket.date) : '',
+      };
     }
   }
   return {
@@ -94,7 +172,10 @@ function normalizeRaffle(raw) {
     prize: text(raw?.prize),
     price: Number.isFinite(raw?.price) && raw.price >= 0 ? raw.price : 0,
     count,
-    draw: text(raw?.draw),
+    lottery: text(raw?.lottery) || text(raw?.draw), // `draw` was the single free-text field of early versions
+    drawDate: isoDate(text(raw?.drawDate)),
+    playsWith: text(raw?.playsWith),
+    contact: text(raw?.contact),
     tickets,
   };
 }
